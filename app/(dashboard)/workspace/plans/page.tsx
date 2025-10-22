@@ -81,8 +81,8 @@ export default function PlansIndexPage() {
     setSupportingFiles([])
     setShowNewPlanModal(false)
 
-    // Navigate to the new plan
-    router.push(`/workspace/plans/${newPlan.id}`)
+    // Navigate to the workspace with the newly-created plan selected
+    router.push(`/workspace?plan=${newPlan.id}`)
   }
 
   return (
