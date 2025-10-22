@@ -41,7 +41,7 @@ export default function Sidebar() {
   const recentPlans = useMemo(() => {
     return [...plans]
       .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime())
-      .slice(0, 4)
+      .slice(0, 3)
   }, [plans])
 
   // Recent projects cache (basic) from API
@@ -50,10 +50,10 @@ export default function Sidebar() {
     // Load small list once for sidebar preview
     ;(async () => {
       try {
-        const res = await fetch('/api/teamwork/projects?page=1&limit=4')
+        const res = await fetch('/api/teamwork/projects?page=1&limit=3')
         if (res.ok) {
           const data = await res.json()
-          setRecentProjects((data.projects || []).slice(0,4))
+          setRecentProjects((data.projects || []).slice(0,3))
         }
       } catch {}
     })()
@@ -172,7 +172,7 @@ export default function Sidebar() {
                     <div className="text-[11px] font-semibold uppercase tracking-wide text-gray-400 mb-1">
                       Recent
                     </div>
-                    {recentProjects.slice(0,4).map((p: any) => (
+                    {recentProjects.slice(0,3).map((p: any) => (
                       <button
                         key={p.id}
                         className="w-full text-left text-xs text-gray-300 hover:text-white transition-colors flex items-center justify-between pr-2 py-2"
