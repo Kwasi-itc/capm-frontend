@@ -248,8 +248,11 @@ export const useProjectPlanStore = create<ProjectPlanStore>()(
         const plan = get().plans.find(p => p.id === planId)
         if (!plan) return false
 
-        // Research can always be generated (first document)
-        if (type === 'research') return true
+        // Research (first document) – only when not yet generated or after rejection
+        if (type === 'research') {
+          const status = plan.documents.research?.status
+          return !status || status === 'not-started' || status === 'rejected'
+        }
 
         // Requirements requires approved Research
         if (type === 'requirements') {
