@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAuthStore } from '@/lib/stores/authStore'
+import { useProjectPlanStore } from '@/lib/stores/projectPlanStore'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -23,8 +24,22 @@ export default function LoginPage() {
       await login({ email, password })
       // Add a small delay to ensure Zustand persist has saved
       setTimeout(() => {
-        router.push('/workspace')
-        window.location.href = '/workspace' // Force full page reload to ensure auth state is loaded
+        const { plans, activePlanId, setActivePlan } = useProjectPlanStore.getState()
+        let destination = '/workspace'
+
+        // If the user already has plans, go to (or set) the active one
+        if (plans.length > 0) {
+          let targetPlanId = activePlanId
+          if (!targetPlanId) {
+            // pick the first plan as active if none selected yet
+            targetPlanId = plans[0].id
+            setActivePlan(targetPlanId)
+          }
+          destination = `/workspace?plan=${targetPlanId}`
+        }
+
+        router.push(destination)
+        window.location.href = destination // Force full page reload to ensure auth state is loaded
       }, 100)
     } catch (error) {
       // Error is handled by the store
