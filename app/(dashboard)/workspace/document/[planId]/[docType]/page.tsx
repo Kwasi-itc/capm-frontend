@@ -329,7 +329,17 @@ export default function DocumentViewPage() {
                     />
                   ) : (
                     <div className="prose prose-sm max-w-none">
-                      <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                      <ReactMarkdown
+                        remarkPlugins={[remarkGfm]}
+                        components={{
+                          p: ({ node, ...props }) => (
+                            <p className="whitespace-pre-wrap" {...props} />
+                          ),
+                          li: ({ node, ...props }) => (
+                            <li className="whitespace-pre-wrap" {...props} />
+                          ),
+                        }}
+                      >
                         {editableContent}
                       </ReactMarkdown>
                     </div>
