@@ -82,9 +82,17 @@ export async function GET(
     const comments = await Promise.all(
       (commentsData.comments || []).map(async (comment: any) => {
         const authorId = comment.postedByUserId || comment.userId || comment.authorId
-        let authorData = commentsData.included?.users?.[authorId]
+        // Prefer data directly on the comment payload
+        let authorData: any = {
+          firstName: comment['author-firstname'] || comment.authorFirstName,
+          lastName: comment['author-lastname'] || comment.authorLastName,
+          avatarUrl: comment['author-avatar-url'] || comment.authorAvatarUrl,
+        }
+        if (!authorData.firstName && !authorData.lastName) {
+          authorData = commentsData.included?.users?.[authorId]
+        }
 
-        if (!authorData) {
+        if (!authorData || (!authorData.firstName && !authorData.lastName)) {
           authorData = await getPerson(authorId)
         }
 

@@ -132,7 +132,16 @@ export async function GET(
           comments = await Promise.all(
             (commentsData.comments || []).map(async (comment: any) => {
               const authorId = comment.postedByUserId || comment.userId || comment.authorId
-              let authorData = commentsData.included?.users?.[authorId]
+              // First, try to use the name data already present on the comment
+              let authorData: any = {
+                firstName: comment['author-firstname'] || comment.authorFirstName,
+                lastName: comment['author-lastname'] || comment.authorLastName,
+                avatarUrl: comment['author-avatar-url'] || comment.authorAvatarUrl,
+              }
+              // If those fields are empty, fall back to the users block included by Teamwork
+              if (!authorData.firstName && !authorData.lastName) {
+                authorData = commentsData.included?.users?.[authorId]
+              }
 
               // Fallback – fetch person if not included
               if (!authorData) {
