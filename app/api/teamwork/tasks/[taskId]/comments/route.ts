@@ -190,7 +190,7 @@ export async function POST(
     
     if (newCommentId) {
       try {
-        const getCommentsUrl = `${teamworkUrl}/projects/api/v3/tasks/${taskId}/comments.json`
+        const getCommentsUrl = `${teamworkUrl}/tasks/${taskId}/comments.json`
         const getParams = new URLSearchParams({
           'include': 'users',
           'pageSize': '1',
