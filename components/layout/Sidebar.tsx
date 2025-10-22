@@ -157,7 +157,14 @@ export default function Sidebar() {
                   }}
                 >
                   <item.icon className="h-5 w-5" />
-                  {!collapsed && <span className="ml-3 text-sm font-medium">{item.name}</span>}
+                  {!collapsed && (
+                    <>
+                      <span className="ml-3 flex-1 text-sm font-medium">{item.name}</span>
+                      {(item.href === '/projects' || item.href === '/workspace') && (
+                        <ChevronRight className="h-4 w-4 opacity-60" />
+                      )}
+                    </>
+                  )}
                 </Link>
                 {/* Subnavigation: recent items */}
                 {!collapsed && item.href === '/projects' && recentProjects.length > 0 && (
