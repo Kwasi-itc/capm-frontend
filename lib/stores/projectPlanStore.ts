@@ -33,6 +33,8 @@ const mapDocumentTypeToKey = (type: DocumentType): keyof ProjectPlan['documents'
       return 'workBreakdown'
     case 'tasks-list':
       return 'tasksList'
+    case 'research':
+      return 'research'
   }
 }
 
@@ -55,6 +57,7 @@ export const useProjectPlanStore = create<ProjectPlanStore>()(
             technicalArchitecture: null,
             workBreakdown: null,
             tasksList: null,
+            research: null,
           },
           createdAt: new Date(),
           updatedAt: new Date(),
@@ -256,6 +259,11 @@ export const useProjectPlanStore = create<ProjectPlanStore>()(
         // Work Breakdown and Tasks List require approved Technical Architecture
         if (type === 'work-breakdown' || type === 'tasks-list') {
           return plan.documents.technicalArchitecture?.status === 'approved'
+        }
+
+        // Research requires approved Work Breakdown
+        if (type === 'research') {
+          return plan.documents.workBreakdown?.status === 'approved'
         }
 
         return false
