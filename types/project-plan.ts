@@ -5,6 +5,7 @@ export type DocumentType =
   | 'technical-architecture'
   | 'work-breakdown'
   | 'tasks-list'
+  | 'research'
 
 export interface ChangeLogEntry {
   id: string
@@ -47,6 +48,7 @@ export interface ProjectPlan {
     technicalArchitecture: ProjectPlanDocument | null
     workBreakdown: ProjectPlanDocument | null
     tasksList: ProjectPlanDocument | null
+    research: ProjectPlanDocument | null
   }
   createdAt: Date
   updatedAt: Date
@@ -84,5 +86,13 @@ export const DOCUMENT_TEMPLATES: DocumentTemplate[] = [
     icon: 'List',
     requiredPreviousDoc: 'technical-architecture',
     order: 3,
+  },
+  {
+    type: 'research',
+    name: 'Research Document',
+    description: 'Compile relevant research, background information and references',
+    icon: 'Book',
+    requiredPreviousDoc: 'work-breakdown',
+    order: 4,
   },
 ]

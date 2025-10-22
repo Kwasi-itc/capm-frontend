@@ -11,6 +11,7 @@ export type DocumentType =
   | 'technical-architecture'
   | 'work-breakdown'
   | 'tasks-list'
+  | 'research'
 
 export interface DocumentTemplate {
   type: DocumentType

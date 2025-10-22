@@ -313,7 +313,8 @@ export default function ProjectDetailsPage() {
     return DOCUMENT_TEMPLATES.map(template => {
       const docKey = template.type === 'requirements' ? 'requirements' :
                      template.type === 'technical-architecture' ? 'technicalArchitecture' :
-                     template.type === 'work-breakdown' ? 'workBreakdown' : 'tasksList'
+                     template.type === 'work-breakdown' ? 'workBreakdown' :
+                     template.type === 'research' ? 'research' : 'tasksList'
       
       const document = projectPlan.documents[docKey as keyof typeof projectPlan.documents]
       
@@ -326,7 +327,9 @@ export default function ProjectDetailsPage() {
         status: document?.status || 'not-started',
         content: document?.content || '',
         createdAt: document?.createdAt || null,
-        version: document?.version || 0
+        version: document?.version || 0,
+        order: template.order,
+        requiredPreviousDoc: template.requiredPreviousDoc || null,
       }
     })
   }
@@ -821,6 +824,7 @@ export default function ProjectDetailsPage() {
                   case 'Code': return <Code className="h-6 w-6 text-green-600" />
                   case 'List': return <List className="h-6 w-6 text-purple-600" />
                   case 'CheckSquare': return <CheckSquare className="h-6 w-6 text-orange-600" />
+                  case 'Book': return <FileText className="h-6 w-6 text-indigo-600" />
                   default: return <FileText className="h-6 w-6 text-gray-600" />
                 }
               }
@@ -834,6 +838,12 @@ export default function ProjectDetailsPage() {
                         <div>
                           <CardTitle className="text-lg">{doc.name}</CardTitle>
                           <CardDescription>{doc.description}</CardDescription>
+                          {doc.order && (
+                            <p className="text-xs text-gray-500 mt-1">
+                              Step {doc.order}
+                              {doc.requiredPreviousDoc ? ' • Requires previous document approval' : ''}
+                            </p>
+                          )}
                       </div>
                     </div>
                       <Badge className={getStatusColor(doc.status)}>
@@ -852,7 +862,7 @@ export default function ProjectDetailsPage() {
                       
                       {doc.status === 'not-started' ? (
                         <div className="text-center py-4">
-                          <p className="text-gray-500 mb-3">Document not created yet</p>
+                          <p className="text-gray-500 mb-3">Not generated yet</p>
                           <Button 
                             size="sm" 
                             onClick={() => router.push('/workspace')}
