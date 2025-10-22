@@ -39,7 +39,9 @@ export async function GET(
     }
 
     const commentsData = await response.json()
-    console.log('Comments V3 API Response:', JSON.stringify(commentsData, null, 2).substring(0, 500))
+    console.log(
+      `Fetched ${(commentsData.comments || []).length} comments for task ${task.id}`
+    )
 
     // Local person cache
     const personCache = new Map<string, { name: string; avatar: string }>()
@@ -165,7 +167,10 @@ export async function POST(
     }
 
     const commentData = await response.json()
-    console.log('Add Comment API Response:', JSON.stringify(commentData, null, 2))
+    console.log(
+      'Add Comment API Response: id',
+      commentData.commentId || commentData.id || commentData.comment?.id
+    )
     
     // Fetch the newly created comment to get full details
     // V1 API returns the comment ID in commentId field
@@ -191,7 +196,7 @@ export async function POST(
         
         if (getResponse.ok) {
           const getCommentsData = await getResponse.json()
-          console.log('Get Comments Response:', JSON.stringify(getCommentsData, null, 2))
+          console.log('Fetched latest comment for task', taskId)
           const latestComment = getCommentsData.comments?.[0]
           
           if (latestComment) {

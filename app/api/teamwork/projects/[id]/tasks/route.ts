@@ -43,7 +43,7 @@ export async function GET(
     }
 
     const tasksData = await tasksResponse.json()
-    console.log('Tasks API Response:', JSON.stringify(tasksData, null, 2).substring(0, 500))
+    console.log('Tasks API Response: total tasks', (tasksData.tasks || []).length)
 
     // -----------------------------------------------------------
     //  Helper to resolve a Teamwork user → { name, avatar }
