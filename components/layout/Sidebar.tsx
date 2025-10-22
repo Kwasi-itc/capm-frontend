@@ -13,7 +13,8 @@ import {
   ChevronLeft,
   ChevronRight,
   FileText,
-  LogOut
+  LogOut,
+  Plus
 } from 'lucide-react'
 import { JumpToModal, type JumpToOption } from '@/components/ui/jump-to-modal'
 
@@ -34,6 +35,7 @@ export default function Sidebar() {
   const [jumpOptions, setJumpOptions] = useState<JumpToOption[]>([])
   const [selectedId, setSelectedId] = useState<string | undefined>(undefined)
   const [jumpMode, setJumpMode] = useState<"projects" | "plans" | undefined>(undefined)
+  const [showLogout, setShowLogout] = useState(false)
 
   // Recent project plans – latest 4 by updatedAt
   const recentPlans = useMemo(() => {
@@ -191,21 +193,18 @@ export default function Sidebar() {
           })}
         </ul>
 
-        {/* Logout Button */}
+        {/* Add Plan Button */}
         <div className="mt-4">
           <button
-            onClick={() => {
-              logout()
-              router.push('/login')
-            }}
+            onClick={() => router.push('/workspace?action=create')}
             className={cn(
               "flex items-center w-full px-4 py-3 rounded-lg text-gray-300 hover:bg-sidebar-hover hover:text-white transition-colors",
               collapsed && "justify-center px-2"
             )}
-            title={collapsed ? "Logout" : undefined}
+            title={collapsed ? "New Plan" : undefined}
           >
-            <LogOut className="h-5 w-5" />
-            {!collapsed && <span className="ml-3 text-sm font-medium">Logout</span>}
+            <Plus className="h-5 w-5" />
+            {!collapsed && <span className="ml-3 text-sm font-medium">New Plan</span>}
           </button>
         </div>
       </nav>
@@ -232,15 +231,18 @@ export default function Sidebar() {
 
       {/* Bottom section - User profile */}
       <div className="p-4 border-t border-gray-700">
-        <div className={cn(
-          "flex items-center",
-          collapsed ? "justify-center" : "space-x-3"
-        )}>
+        <button
+          onClick={() => setShowLogout(!showLogout)}
+          className={cn(
+            "w-full flex items-center",
+            collapsed ? "justify-center" : "space-x-3"
+          )}
+        >
           <div className="w-10 h-10 bg-gradient-to-br from-green-400 to-green-600 rounded-full flex items-center justify-center text-white text-sm font-semibold shadow-lg">
             {user?.name?.split(' ').map(n => n[0]).join('').toUpperCase() || 'U'}
           </div>
           {!collapsed && (
-            <div className="flex-1 min-w-0">
+            <div className="flex-1 min-w-0 text-left">
               <p className="text-sm font-medium text-white truncate">
                 {user?.name || 'User'}
               </p>
@@ -249,7 +251,23 @@ export default function Sidebar() {
               </p>
             </div>
           )}
-        </div>
+        </button>
+
+        {showLogout && (
+          <button
+            onClick={() => {
+              logout()
+              router.push('/login')
+            }}
+            className={cn(
+              "mt-3 flex items-center w-full px-4 py-3 rounded-lg text-gray-300 hover:bg-sidebar-hover hover:text-white transition-colors",
+              collapsed && "justify-center px-2"
+            )}
+          >
+            <LogOut className="h-5 w-5" />
+            {!collapsed && <span className="ml-3 text-sm font-medium">Logout</span>}
+          </button>
+        )}
       </div>
     </div>
   )
