@@ -139,6 +139,11 @@ export async function POST(
   try {
     const taskId = params.taskId
     const { content, authorId } = await request.json()
+    console.log('[AddComment] Incoming payload', {
+      taskId,
+      authorId,
+      contentPreview: content?.slice(0, 120) || '',
+    })
 
     if (!content?.trim()) {
       return NextResponse.json({ error: 'Comment content is required' }, { status: 400 })

@@ -269,6 +269,11 @@ export default function ProjectDetailsPage() {
     if (!comment?.trim() || !user) return
 
     try {
+      console.log('[addComment] POST /api/teamwork/tasks', {
+        taskId,
+        authorId: user.teamworkUserId || user.id,
+        preview: comment.slice(0, 120),
+      })
       const response = await fetch(`/api/teamwork/tasks/${taskId}/comments`, {
         method: 'POST',
         headers: {
