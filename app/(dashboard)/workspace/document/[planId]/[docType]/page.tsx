@@ -19,6 +19,9 @@ import {
   Loader2
 } from 'lucide-react'
 
+import ReactMarkdown from 'react-markdown'
+import remarkGfm from 'remark-gfm'
+
 const statusConfig = {
   'not-started': { label: 'Not Started', color: 'bg-gray-100 text-gray-800' },
   'generating': { label: 'Generating...', color: 'bg-blue-100 text-blue-800' },
@@ -325,9 +328,12 @@ export default function DocumentViewPage() {
                       onChange={(e) => setEditableContent(e.target.value)}
                     />
                   ) : (
-                    <pre className="whitespace-pre-wrap font-sans text-sm">
+                    <ReactMarkdown
+                      className="prose prose-sm max-w-none"
+                      remarkPlugins={[remarkGfm]}
+                    >
                       {editableContent}
-                    </pre>
+                    </ReactMarkdown>
                   )}
                 </div>
               </CardContent>
