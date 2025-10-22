@@ -19,8 +19,8 @@ import { JumpToModal, type JumpToOption } from '@/components/ui/jump-to-modal'
 
 const navigation = [
   { name: 'Playground', href: '/playground', icon: MessageSquare },
-  { name: 'Projects', href: '/projects', icon: FolderOpen },
   { name: 'Project Plan', href: '/workspace', icon: FileText },
+  { name: 'Projects', href: '/projects', icon: FolderOpen },
 ]
 
 export default function Sidebar() {
