@@ -328,12 +328,11 @@ export default function DocumentViewPage() {
                       onChange={(e) => setEditableContent(e.target.value)}
                     />
                   ) : (
-                    <ReactMarkdown
-                      className="prose prose-sm max-w-none"
-                      remarkPlugins={[remarkGfm]}
-                    >
-                      {editableContent}
-                    </ReactMarkdown>
+                    <div className="prose prose-sm max-w-none">
+                      <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                        {editableContent}
+                      </ReactMarkdown>
+                    </div>
                   )}
                 </div>
               </CardContent>
