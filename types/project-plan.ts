@@ -69,7 +69,8 @@ export const DOCUMENT_TEMPLATES: DocumentTemplate[] = [
     name: 'Requirements Document',
     description: 'Generate a comprehensive project requirements document',
     icon: 'FileText',
-    order: 1,
+    requiredPreviousDoc: 'research',
+    order: 2,
   },
   {
     type: 'technical-architecture',
@@ -77,7 +78,7 @@ export const DOCUMENT_TEMPLATES: DocumentTemplate[] = [
     description: 'Create a detailed technical architecture document',
     icon: 'Code',
     requiredPreviousDoc: 'requirements',
-    order: 2,
+    order: 3,
   },
   {
     type: 'work-breakdown',
@@ -85,14 +86,13 @@ export const DOCUMENT_TEMPLATES: DocumentTemplate[] = [
     description: 'Generate a work breakdown structure for the project',
     icon: 'List',
     requiredPreviousDoc: 'technical-architecture',
-    order: 3,
+    order: 4,
   },
   {
     type: 'research',
     name: 'Research Document',
     description: 'Compile relevant research, background information and references',
     icon: 'Book',
-    requiredPreviousDoc: 'work-breakdown',
-    order: 4,
+    order: 1,
   },
 ]

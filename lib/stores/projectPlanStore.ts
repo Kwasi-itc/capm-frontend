@@ -248,22 +248,27 @@ export const useProjectPlanStore = create<ProjectPlanStore>()(
         const plan = get().plans.find(p => p.id === planId)
         if (!plan) return false
 
-        // Requirements can always be generated (first document)
-        if (type === 'requirements') return true
+        // Research can always be generated (first document)
+        if (type === 'research') return true
+
+        // Requirements requires approved Research
+        if (type === 'requirements') {
+          return plan.documents.research?.status === 'approved'
+        }
 
         // Technical Architecture requires approved Requirements
         if (type === 'technical-architecture') {
           return plan.documents.requirements?.status === 'approved'
         }
 
-        // Work Breakdown and Tasks List require approved Technical Architecture
-        if (type === 'work-breakdown' || type === 'tasks-list') {
+        // Work Breakdown requires approved Technical Architecture
+        if (type === 'work-breakdown') {
           return plan.documents.technicalArchitecture?.status === 'approved'
         }
 
-        // Research requires approved Work Breakdown
-        if (type === 'research') {
-          return plan.documents.workBreakdown?.status === 'approved'
+        // Tasks List still requires approved Technical Architecture
+        if (type === 'tasks-list') {
+          return plan.documents.technicalArchitecture?.status === 'approved'
         }
 
         return false
