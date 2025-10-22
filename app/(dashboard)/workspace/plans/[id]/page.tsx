@@ -104,7 +104,7 @@ export default function PlanDetailsPage() {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Documents */}
         <div className="space-y-4 lg:col-span-2">
-          {DOCUMENT_TEMPLATES.map((t) => {
+          {[...DOCUMENT_TEMPLATES].sort((a, b) => a.order - b.order).map((t) => {
             const Icon = iconMap[t.icon as keyof typeof iconMap]
             const doc = getDocumentByType(t.type)
             const status = getStatus(t.type)

@@ -310,7 +310,7 @@ export default function ProjectDetailsPage() {
     const projectPlan = plans.find(plan => plan.name === project?.name)
     if (!projectPlan) return []
 
-    return DOCUMENT_TEMPLATES.map(template => {
+    return [...DOCUMENT_TEMPLATES].sort((a, b) => a.order - b.order).map(template => {
       const docKey = template.type === 'requirements' ? 'requirements' :
                      template.type === 'technical-architecture' ? 'technicalArchitecture' :
                      template.type === 'work-breakdown' ? 'workBreakdown' :
