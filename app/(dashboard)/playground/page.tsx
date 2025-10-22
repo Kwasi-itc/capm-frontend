@@ -132,7 +132,7 @@ export default function PlaygroundPage() {
     }
 
     // Add user message
-    setSessions(sessions.map(s => 
+    setSessions(prevSessions => prevSessions.map(s => 
       s.id === activeSessionId 
         ? { ...s, messages: [...s.messages, userMessage] }
         : s
@@ -167,7 +167,7 @@ export default function PlaygroundPage() {
           language: data.language || 'javascript'
         }
 
-        setSessions(sessions.map(s => 
+        setSessions(prevSessions => prevSessions.map(s => 
           s.id === activeSessionId 
             ? { ...s, messages: [...s.messages, assistantMessage] }
             : s
@@ -186,10 +186,10 @@ export default function PlaygroundPage() {
         timestamp: new Date()
       }
 
-      setSessions(sessions.map(s => 
+      setSessions(prevSessions => prevSessions.map(s => 
         s.id === activeSessionId 
           ? { ...s, messages: [...s.messages, errorMessage] }
-          : s
+            : s
       ))
     } finally {
       setIsLoading(false)

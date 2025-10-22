@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { Search, Star, X } from "lucide-react"
+import { Search, Star, X, Plus } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 
@@ -20,6 +20,12 @@ interface JumpToModalProps {
   options: JumpToOption[]
   onSelect: (option: JumpToOption) => void
   selectedId?: string
+  // Optional left offset (in pixels) so the sheet can start after the sidebar
+  leftOffset?: number
+  // Mode to determine which type of content is being shown
+  mode?: "projects" | "plans"
+  // Callback when "Add" button is clicked
+  onAdd?: () => void
 }
 
 export function JumpToModal({
@@ -27,10 +33,14 @@ export function JumpToModal({
   onClose,
   options,
   onSelect,
-  selectedId
+  selectedId,
+  leftOffset = 0,
+  mode,
+  onAdd
 }: JumpToModalProps) {
   const [searchQuery, setSearchQuery] = React.useState("")
   const searchInputRef = React.useRef<HTMLInputElement>(null)
+  const [mounted, setMounted] = React.useState(false)
 
   // Filter options based on search query
   const filteredOptions = React.useMemo(() => {
@@ -54,6 +64,16 @@ export function JumpToModal({
     }
   }, [isOpen])
 
+  // Trigger slide-in animation
+  React.useEffect(() => {
+    if (isOpen) {
+      const t = setTimeout(() => setMounted(true), 10)
+      return () => clearTimeout(t)
+    } else {
+      setMounted(false)
+    }
+  }, [isOpen])
+
   // Handle keyboard shortcuts
   React.useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -71,20 +91,42 @@ export function JumpToModal({
   if (!isOpen) return null
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center">
+    <div className="fixed inset-0 z-50">
       {/* Backdrop */}
-      <div 
-        className="absolute inset-0 bg-black/50 backdrop-blur-sm"
+      <div
+        className="absolute inset-0 bg-black/40"
         onClick={onClose}
+        style={{ left: leftOffset ? `${leftOffset}px` : undefined }}
       />
-      
-      {/* Modal */}
-      <div className="relative w-full max-w-2xl mx-4 bg-white rounded-lg shadow-2xl border border-gray-200">
+
+      {/* Sheet panel */}
+      <div
+        className="absolute top-0 h-full w-[420px] bg-white border-r border-gray-200 shadow-2xl flex flex-col transition-transform duration-300"
+        style={{ 
+          left: `${leftOffset}px`,
+          transform: mounted ? 'translateX(0)' : `translateX(-${420}px)`
+        }}
+      >
         {/* Header */}
-        <div className="flex items-center justify-between p-6 border-b border-gray-200">
-          <h2 className="text-xl font-semibold text-gray-900">Jump to</h2>
+        <div className="flex items-center justify-between px-5 py-4 border-b border-gray-200">
+          <h2 className="text-base font-semibold text-gray-900">
+            {mode === "projects" ? "Projects" : mode === "plans" ? "Project Plans" : "Jump to"}
+          </h2>
           <div className="flex items-center gap-2">
-            
+            {onAdd && mode && (
+              <Button 
+                variant="ghost" 
+                size="sm" 
+                className="px-3 py-1.5 text-xs font-medium"
+                onClick={() => {
+                  onAdd()
+                  onClose()
+                }}
+              >
+                <Plus className="h-3.5 w-3.5 mr-1" />
+                {mode === "projects" ? "Add Project" : "Add Plan"}
+              </Button>
+            )}
             <Button variant="ghost" size="sm" className="p-2" onClick={onClose}>
               <X className="h-4 w-4" />
             </Button>
@@ -92,7 +134,7 @@ export function JumpToModal({
         </div>
 
         {/* Search */}
-        <div className="p-6 pb-4">
+        <div className="px-5 py-3 border-b border-gray-200">
           <div className="relative">
             <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
             <input
@@ -101,14 +143,13 @@ export function JumpToModal({
               placeholder="Search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-gray-900 placeholder-gray-500"
+              className="w-full pl-10 pr-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-gray-900 placeholder-gray-500"
             />
           </div>
         </div>
 
-
         {/* Content */}
-        <div className="max-h-96 overflow-y-auto px-6 pb-6">
+        <div className="flex-1 overflow-y-auto p-5">
           {filteredOptions.length === 0 ? (
             <div className="py-8 text-center text-gray-500">
               {searchQuery ? "No results found" : "No items available"}
@@ -123,41 +164,21 @@ export function JumpToModal({
                     onClose()
                   }}
                   className={cn(
-                    "w-full flex items-center gap-3 p-3 rounded-lg text-left transition-colors hover:bg-gray-50",
+                    "w-full flex items-center justify-between gap-3 px-4 py-3 rounded-lg text-left transition-colors hover:bg-gray-50",
                     selectedId === option.id && "bg-blue-50 border border-blue-200"
                   )}
                 >
-                  {/* Icon */}
-                  <div className="flex-shrink-0 w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center">
-                    {option.icon || (
-                      <span className="text-sm font-semibold text-gray-600">
-                        {option.title.charAt(0).toUpperCase()}
-                      </span>
-                    )}
-                  </div>
-                  
-                  {/* Content */}
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2">
-                      <span className="font-medium text-gray-900 truncate">
-                        {option.title}
-                      </span>
-                      {option.starred && (
-                        <Star className="h-4 w-4 text-yellow-500 fill-current" />
-                      )}
-                    </div>
-                    {option.description && (
-                      <p className="text-sm text-gray-500 truncate">
-                        {option.description}
-                      </p>
-                    )}
-                  </div>
+                  <span className="font-medium text-gray-900 truncate">
+                    {option.title}
+                  </span>
+                  {option.starred && (
+                    <Star className="h-4 w-4 text-yellow-500 fill-current flex-shrink-0" />
+                  )}
                 </button>
               ))}
             </div>
           )}
         </div>
-
       </div>
     </div>
   )

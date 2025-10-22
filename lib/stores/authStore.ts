@@ -39,7 +39,7 @@ export const useAuthStore = create<AuthStore>()(
         set({ isLoading: true, error: null })
         
         try {
-          const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/auth/login`, {
+          const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/auth/login`, {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',
@@ -54,8 +54,27 @@ export const useAuthStore = create<AuthStore>()(
 
           const data: AuthResponse = await response.json()
           
+          // Fetch Teamwork user information
+          let teamworkUser = data.user
+          try {
+            const teamworkResponse = await fetch('/api/teamwork/me')
+            if (teamworkResponse.ok) {
+              const teamworkData = await teamworkResponse.json()
+              // Merge Teamwork user data with auth user data
+              teamworkUser = {
+                ...data.user,
+                ...teamworkData.user,
+                // Keep the auth system's id as primary, but store Teamwork ID separately
+                id: teamworkData.user.teamworkUserId || teamworkData.user.id || data.user.id,
+              }
+            }
+          } catch (teamworkError) {
+            console.error('Failed to fetch Teamwork user info:', teamworkError)
+            // Continue with basic user info if Teamwork fetch fails
+          }
+          
           set({
-            user: data.user,
+            user: teamworkUser,
             accessToken: data.accessToken,
             refreshToken: data.refreshToken,
             isAuthenticated: true,

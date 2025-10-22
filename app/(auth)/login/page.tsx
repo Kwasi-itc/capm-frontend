@@ -23,8 +23,8 @@ export default function LoginPage() {
       await login({ email, password })
       // Add a small delay to ensure Zustand persist has saved
       setTimeout(() => {
-        router.push('/projects')
-        window.location.href = '/projects' // Force full page reload to ensure auth state is loaded
+        router.push('/workspace')
+        window.location.href = '/workspace' // Force full page reload to ensure auth state is loaded
       }, 100)
     } catch (error) {
       // Error is handled by the store

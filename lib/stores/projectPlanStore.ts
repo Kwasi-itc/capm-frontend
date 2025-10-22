@@ -8,7 +8,7 @@ interface ProjectPlanState {
 }
 
 interface ProjectPlanActions {
-  createPlan: (name: string, description: string, supportingDocs?: any[]) => void
+  createPlan: (params: { name: string; description: string; supportingFiles?: any[] }) => ProjectPlan
   deletePlan: (planId: string) => void
   setActivePlan: (planId: string) => void
   addSupportingDocument: (planId: string, doc: any) => void
@@ -44,12 +44,12 @@ export const useProjectPlanStore = create<ProjectPlanStore>()(
       activePlanId: null,
 
       // Actions
-      createPlan: (name: string, description: string, supportingDocs: any[] = []) => {
+      createPlan: ({ name, description, supportingFiles = [] }) => {
         const newPlan: ProjectPlan = {
           id: Date.now().toString(),
           name,
           description,
-          supportingDocuments: supportingDocs,
+          supportingDocuments: supportingFiles,
           documents: {
             requirements: null,
             technicalArchitecture: null,
@@ -64,6 +64,8 @@ export const useProjectPlanStore = create<ProjectPlanStore>()(
           plans: [...state.plans, newPlan],
           activePlanId: newPlan.id,
         }))
+
+        return newPlan
       },
 
       addSupportingDocument: (planId: string, doc: any) => {
@@ -104,10 +106,14 @@ export const useProjectPlanStore = create<ProjectPlanStore>()(
 
             const docKey = mapDocumentTypeToKey(type)
             const version = plan.documents[docKey] ? plan.documents[docKey]!.version + 1 : 1
+            const toTitleCase = (slug: string) =>
+              slug
+                .replace(/-/g, ' ')
+                .replace(/\b\w/g, (c) => c.toUpperCase())
             const newDocument: ProjectPlanDocument = {
               id: Date.now().toString(),
               type,
-              title: `${type.replace('-', ' ')} Document`,
+              title: `${toTitleCase(type)} Document`,
               content,
               status: 'under-review',
               createdAt: new Date(),

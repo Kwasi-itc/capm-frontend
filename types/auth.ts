@@ -3,6 +3,11 @@ export interface User {
   name: string
   email: string
   avatar?: string
+  teamworkUserId?: string
+  companyId?: string
+  companyName?: string
+  userType?: string
+  role?: string
 }
 
 export interface LoginCredentials {

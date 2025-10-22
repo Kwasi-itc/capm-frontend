@@ -1,12 +1,15 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
+import { FilterModal, type FilterOption } from '@/components/ui/filter-modal'
+import { SmartPagination } from '@/components/ui/smart-pagination'
 import { useProjectPlanStore } from '@/lib/stores/projectPlanStore'
+import { useAuthStore } from '@/lib/stores/authStore'
 import { DOCUMENT_TEMPLATES } from '@/types/project-plan'
 import { 
   Calendar,
@@ -23,10 +26,10 @@ import {
   Edit,
   Trash2,
   Send,
-  ChevronDown,
-  ChevronRight,
   Code,
-  List
+  List,
+  Filter,
+  MoreHorizontal
 } from 'lucide-react'
 
 interface TaskComment {
@@ -92,22 +95,146 @@ export default function ProjectDetailsPage() {
   const router = useRouter()
   const projectId = params.id as string
   const [project, setProject] = useState<ProjectDetails | null>(null)
+  const [tasks, setTasks] = useState<ProjectDetails['tasks']>([])
   const [loading, setLoading] = useState(true)
-  const [activeTab, setActiveTab] = useState<'overview' | 'tasks' | 'documents' | 'team'>('overview')
-  const [expandedTasks, setExpandedTasks] = useState<Set<string>>(new Set())
+  const [tasksLoading, setTasksLoading] = useState(true)
+  const [activeTab, setActiveTab] = useState<'tasks' | 'documents'>('tasks')
+  const [taskView, setTaskView] = useState<'my-tasks' | 'team-tasks'>('my-tasks')
   const [newComments, setNewComments] = useState<Record<string, string>>({})
   
+  // Pagination and filter states
+  const [myTasksPage, setMyTasksPage] = useState(1)
+  const [teamTasksPage, setTeamTasksPage] = useState(1)
+  const [myTasksFilter, setMyTasksFilter] = useState<'all' | 'pending' | 'in-progress' | 'completed'>('all')
+  const [teamTasksFilter, setTeamTasksFilter] = useState<'all' | 'pending' | 'in-progress' | 'completed'>('all')
+  const tasksPerPage = 5
+  
+  // Filter modal states
+  const [showMyTasksFilterModal, setShowMyTasksFilterModal] = useState(false)
+  const [showTeamTasksFilterModal, setShowTeamTasksFilterModal] = useState(false)
+  
   const { plans } = useProjectPlanStore()
+  const { user } = useAuthStore()
+
+  // Helper function to format dates
+  const formatDate = (dateString: string) => {
+    if (!dateString || dateString === 'No due date') return 'No due date'
+    try {
+      const date = new Date(dateString)
+      if (isNaN(date.getTime())) return 'No due date'
+      
+      const now = new Date()
+      const diffTime = date.getTime() - now.getTime()
+      const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24))
+      
+      // Format: "Jan 15, 2024"
+      const formatted = date.toLocaleDateString('en-US', {
+        month: 'short',
+        day: 'numeric',
+        year: 'numeric'
+      })
+      
+      // Add relative time indicators
+      if (diffDays < 0) {
+        return `${formatted} (Overdue)`
+      } else if (diffDays === 0) {
+        return `${formatted} (Today)`
+      } else if (diffDays === 1) {
+        return `${formatted} (Tomorrow)`
+      } else if (diffDays <= 7) {
+        return `${formatted} (In ${diffDays} days)`
+      }
+      
+      return formatted
+    } catch (error) {
+      return 'No due date'
+    }
+  }
+
+  // Separate, filter, and paginate tasks
+  const { 
+    myTasks, 
+    teamTasks, 
+    myTasksFiltered, 
+    teamTasksFiltered,
+    myTasksPaginated,
+    teamTasksPaginated,
+    myTasksTotalPages,
+    teamTasksTotalPages
+  } = useMemo(() => {
+    if (!tasks || !user) return { 
+      myTasks: [], 
+      teamTasks: [], 
+      myTasksFiltered: [],
+      teamTasksFiltered: [],
+      myTasksPaginated: [],
+      teamTasksPaginated: [],
+      myTasksTotalPages: 0,
+      teamTasksTotalPages: 0
+    }
+    
+    // Separate tasks
+    const my: typeof tasks = []
+    const team: typeof tasks = []
+    
+    tasks.forEach(task => {
+      if (task.assignee && task.assignee.id === user.id) {
+        my.push(task)
+      } else {
+        team.push(task)
+      }
+    })
+    
+    // Filter my tasks
+    const myFiltered = myTasksFilter === 'all' 
+      ? my 
+      : my.filter(task => task.status === myTasksFilter)
+    
+    // Filter team tasks
+    const teamFiltered = teamTasksFilter === 'all'
+      ? team
+      : team.filter(task => task.status === teamTasksFilter)
+    
+    // Paginate my tasks
+    const myStart = (myTasksPage - 1) * tasksPerPage
+    const myEnd = myStart + tasksPerPage
+    const myPaginated = myFiltered.slice(myStart, myEnd)
+    const myTotal = Math.ceil(myFiltered.length / tasksPerPage)
+    
+    // Paginate team tasks
+    const teamStart = (teamTasksPage - 1) * tasksPerPage
+    const teamEnd = teamStart + tasksPerPage
+    const teamPaginated = teamFiltered.slice(teamStart, teamEnd)
+    const teamTotal = Math.ceil(teamFiltered.length / tasksPerPage)
+    
+    return { 
+      myTasks: my, 
+      teamTasks: team,
+      myTasksFiltered: myFiltered,
+      teamTasksFiltered: teamFiltered,
+      myTasksPaginated: myPaginated,
+      teamTasksPaginated: teamPaginated,
+      myTasksTotalPages: myTotal,
+      teamTasksTotalPages: teamTotal
+    }
+  }, [tasks, user, myTasksFilter, teamTasksFilter, myTasksPage, teamTasksPage, tasksPerPage])
 
   useEffect(() => {
     fetchProjectDetails()
+    fetchProjectTasks()
   }, [projectId])
 
   const fetchProjectDetails = async () => {
     try {
-      const response = await fetch(`/api/teamwork/projects/${projectId}?includeComments=true&includeTeamMembers=true`)
+      const url = `/api/teamwork/projects/${projectId}?includeComments=true&includeTeamMembers=true`
+      console.log('GET', url)
+      console.time('fetchProjectDetails')
+      const response = await fetch(url)
+      console.timeEnd('fetchProjectDetails')
+      console.log('Status:', response.status)
       if (response.ok) {
         const data = await response.json()
+        console.log('Project details payload:', data)
         setProject(data)
       }
     } catch (error) {
@@ -117,19 +244,30 @@ export default function ProjectDetailsPage() {
     }
   }
 
-  const toggleTaskExpansion = (taskId: string) => {
-    const newExpanded = new Set(expandedTasks)
-    if (newExpanded.has(taskId)) {
-      newExpanded.delete(taskId)
-    } else {
-      newExpanded.add(taskId)
+  const fetchProjectTasks = async () => {
+    setTasksLoading(true)
+    try {
+      const url = `/api/teamwork/projects/${projectId}/tasks`
+      console.log('GET', url)
+      console.time('fetchProjectTasks')
+      const response = await fetch(url)
+      console.timeEnd('fetchProjectTasks')
+      console.log('Status:', response.status)
+      if (response.ok) {
+        const data = await response.json()
+        console.log('Tasks payload:', data)
+        setTasks(data.tasks || [])
+      }
+    } catch (error) {
+      console.error('Error fetching project tasks:', error)
+    } finally {
+      setTasksLoading(false)
     }
-    setExpandedTasks(newExpanded)
   }
 
   const addComment = async (taskId: string) => {
     const comment = newComments[taskId]
-    if (!comment?.trim()) return
+    if (!comment?.trim() || !user) return
 
     try {
       const response = await fetch(`/api/teamwork/tasks/${taskId}/comments`, {
@@ -139,32 +277,27 @@ export default function ProjectDetailsPage() {
         },
         body: JSON.stringify({
           content: comment,
-          authorId: 'current-user' // In a real app, this would come from auth context
+          authorId: user.teamworkUserId || user.id
         }),
       })
 
       if (response.ok) {
         const data = await response.json()
-        const newComment = data.comment
-
-        setProject(prev => {
-          if (!prev) return prev
-          return {
-            ...prev,
-            tasks: prev.tasks.map(task => 
-              task.id === taskId 
-                ? { ...task, comments: [...task.comments, newComment] }
-                : task
-            )
-          }
-        })
-
+        console.log('Comment added successfully:', data)
+        
+        // Clear the input immediately for better UX
         setNewComments(prev => ({ ...prev, [taskId]: '' }))
+        
+        // Refetch tasks to get the latest comments from Teamwork
+        await fetchProjectTasks()
       } else {
-        console.error('Failed to add comment')
+        const errorText = await response.text()
+        console.error('Failed to add comment:', response.status, errorText)
+        alert('Failed to add comment. Please try again.')
       }
     } catch (error) {
       console.error('Error adding comment:', error)
+      alert('Error adding comment. Please check the console for details.')
     }
   }
 
@@ -212,6 +345,21 @@ export default function ProjectDetailsPage() {
     }
   }
 
+  // Helper function to get filter options
+  const getFilterOptions = (tasks: typeof myTasks): FilterOption[] => {
+    const allCount = tasks.length
+    const pendingCount = tasks.filter(task => task.status === 'pending').length
+    const inProgressCount = tasks.filter(task => task.status === 'in-progress').length
+    const completedCount = tasks.filter(task => task.status === 'completed').length
+
+    return [
+      { id: 'all', label: 'All Tasks', value: 'all', count: allCount },
+      { id: 'pending', label: 'Pending', value: 'pending', count: pendingCount },
+      { id: 'in-progress', label: 'In Progress', value: 'in-progress', count: inProgressCount },
+      { id: 'completed', label: 'Completed', value: 'completed', count: completedCount },
+    ]
+  }
+
   if (loading) {
     return (
       <div className="p-6">
@@ -247,50 +395,44 @@ export default function ProjectDetailsPage() {
   return (
     <div className="p-6">
       {/* Project Header */}
-      <div className="mb-6">
+      <div className="mb-8">
         <div className="flex items-start justify-between">
           <div>
-            <div className="flex items-center space-x-3 mb-2">
-              <h1 className="text-3xl font-bold text-gray-900">{project.name}</h1>
+            <div className="flex items-center space-x-4 mb-3">
+              <h1 className="text-4xl font-bold text-gray-900">{project.name}</h1>
               <button className="text-gray-400 hover:text-yellow-500 transition-colors">
-                <Star className={`h-6 w-6 ${project.starred ? 'fill-current text-yellow-500' : ''}`} />
+                <Star className={`h-7 w-7 ${project.starred ? 'fill-current text-yellow-500' : ''}`} />
               </button>
             </div>
-            <p className="text-gray-600 text-lg">{project.description}</p>
+            <p className="text-gray-600 text-lg leading-relaxed max-w-3xl">{project.description}</p>
           </div>
-          <div className="flex items-center space-x-3">
-            <Badge className={getStatusColor(project.status)}>
+          <div className="flex items-center space-x-4">
+            <Badge className={`${getStatusColor(project.status)} text-sm font-medium px-4 py-2`}>
               {project.status}
             </Badge>
-            <Button variant="outline">
-              <Download className="h-4 w-4 mr-2" />
-              Export
-            </Button>
           </div>
         </div>
       </div>
 
       {/* Tabs */}
-      <div className="border-b border-gray-200 mb-6">
+      <div className="border-b border-gray-200 mb-8">
         <nav className="-mb-px flex space-x-8">
           {[
-            { id: 'overview', label: 'Overview', icon: FileText },
             { id: 'tasks', label: 'Tasks', icon: CheckSquare },
             { id: 'documents', label: 'Documents', icon: FileText },
-            { id: 'team', label: 'Team', icon: Users },
           ].map((tab) => {
             const Icon = tab.icon
             return (
               <button
                 key={tab.id}
                 onClick={() => setActiveTab(tab.id as any)}
-                className={`flex items-center py-2 px-1 border-b-2 font-medium text-sm ${
+                className={`flex items-center py-3 px-1 border-b-2 font-medium text-sm transition-colors ${
                   activeTab === tab.id
                     ? 'border-blue-500 text-blue-600'
                     : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
                 }`}
               >
-                <Icon className="h-4 w-4 mr-2" />
+                <Icon className="h-5 w-5 mr-2" />
                 {tab.label}
               </button>
             )
@@ -299,163 +441,123 @@ export default function ProjectDetailsPage() {
       </div>
 
       {/* Tab Content */}
-      {activeTab === 'overview' && (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          {/* Project Info */}
-          <div className="lg:col-span-2">
-            <Card>
-              <CardHeader>
-                <CardTitle>Project Information</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <label className="text-sm font-medium text-gray-500">Company</label>
-                    <p className="text-gray-900">{project.company}</p>
-                  </div>
-                  <div>
-                    <label className="text-sm font-medium text-gray-500">Workflow</label>
-                    <p className="text-gray-900">{project.workflow}</p>
-                  </div>
-                  <div>
-                    <label className="text-sm font-medium text-gray-500">Start Date</label>
-                    <p className="text-gray-900">{project.startDate}</p>
-                  </div>
-                  <div>
-                    <label className="text-sm font-medium text-gray-500">End Date</label>
-                    <p className="text-gray-900">{project.endDate}</p>
-                  </div>
-                </div>
-                <div>
-                  <label className="text-sm font-medium text-gray-500">Tags</label>
-                  <div className="mt-1">
-                    <Badge variant="secondary">{project.tag}</Badge>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          </div>
-
-          {/* Quick Stats */}
-          <div className="space-y-6">
-            <Card>
-              <CardHeader>
-                <CardTitle>Quick Stats</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-4">
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm text-gray-600">Total Tasks</span>
-                    <span className="font-semibold">{project.stats?.totalTasks || project.tasks.length}</span>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm text-gray-600">Completed</span>
-                    <span className="font-semibold text-green-600">
-                      {project.stats?.completedTasks || project.tasks.filter(t => t.status === 'completed').length}
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm text-gray-600">Team Members</span>
-                    <span className="font-semibold">{project.teamMembers.length}</span>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm text-gray-600">Documents</span>
-                    <span className="font-semibold">{getProjectDocuments().length}</span>
-                  </div>
-                  {project.stats && (
-                    <>
-                      <div className="flex items-center justify-between">
-                        <span className="text-sm text-gray-600">Total Time</span>
-                        <span className="font-semibold">{project.stats.totalTime}h</span>
-                      </div>
-                      <div className="flex items-center justify-between">
-                        <span className="text-sm text-gray-600">Estimated Time</span>
-                        <span className="font-semibold">{project.stats.estimatedTime}h</span>
-                      </div>
-                    </>
-                  )}
-                </div>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader>
-                <CardTitle>Project Owner</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="flex items-center space-x-3">
-                  <div className="w-10 h-10 bg-blue-500 rounded-full flex items-center justify-center text-white font-medium">
-                    {project.owner.avatar}
-                  </div>
-                  <div>
-                    <p className="font-medium">{project.owner.name}</p>
-                    <p className="text-sm text-gray-600">Project Owner</p>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          </div>
-        </div>
-      )}
-
       {activeTab === 'tasks' && (
         <div className="space-y-6">
-          <div className="flex justify-between items-center">
-            <h2 className="text-xl font-semibold">Tasks</h2>
-            <Button>
-              <Plus className="h-4 w-4 mr-2" />
-              Add Task
-            </Button>
+          {/* Task View Tabs */}
+          <div className="flex items-center justify-between">
+            <div className="border-b border-gray-200">
+              <nav className="-mb-px flex space-x-8">
+                <button
+                  onClick={() => setTaskView('my-tasks')}
+                  className={`flex items-center py-3 px-1 border-b-2 font-medium text-sm transition-colors ${
+                    taskView === 'my-tasks'
+                      ? 'border-blue-500 text-blue-600'
+                      : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
+                  }`}
+                >
+                  <CheckSquare className="h-5 w-5 mr-2" />
+                  My Tasks ({myTasks.length})
+                </button>
+                <button
+                  onClick={() => setTaskView('team-tasks')}
+                  className={`flex items-center py-3 px-1 border-b-2 font-medium text-sm transition-colors ${
+                    taskView === 'team-tasks'
+                      ? 'border-blue-500 text-blue-600'
+                      : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
+                  }`}
+                >
+                  <Users className="h-5 w-5 mr-2" />
+                  Team Tasks ({teamTasks.length})
+                </button>
+              </nav>
+            </div>
           </div>
 
-          <div className="space-y-4">
-            {project.tasks.map((task) => (
-              <Card key={task.id}>
-                <CardContent className="p-4">
+          {/* My Tasks View */}
+          {taskView === 'my-tasks' && (
+            <>
+              {tasksLoading ? (
+                <Card>
+                  <CardContent className="p-8 text-center">
+                    <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-3"></div>
+                    <p className="text-gray-500">Loading tasks...</p>
+                  </CardContent>
+                </Card>
+              ) : myTasks.length === 0 ? (
+                <Card>
+                  <CardContent className="p-8 text-center">
+                    <CheckSquare className="h-12 w-12 text-gray-300 mx-auto mb-3" />
+                    <p className="text-gray-500">No tasks assigned to you</p>
+                  </CardContent>
+                </Card>
+              ) : (
+                <>
+                  {/* Filter Bar */}
+                  <div className="flex items-center justify-between bg-gradient-to-r from-gray-50 to-gray-100 p-4 rounded-xl border border-gray-200">
+                    <div className="flex items-center gap-3">
+                      <span className="text-sm font-medium text-gray-700">Filter:</span>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setShowMyTasksFilterModal(true)}
+                        className="flex items-center gap-2 bg-white hover:bg-gray-50 border-gray-300"
+                      >
+                        <Filter className="h-4 w-4" />
+                        {myTasksFilter === 'all' ? 'All Tasks' : myTasksFilter.split('-').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ')}
+                        <span className="text-xs bg-gray-100 text-gray-600 px-2 py-0.5 rounded-full">
+                          {myTasksFiltered.length}
+                        </span>
+                      </Button>
+                    </div>
+                    <span className="text-sm text-gray-600 font-medium">
+                      {myTasksFiltered.length} {myTasksFiltered.length === 1 ? 'task' : 'tasks'}
+                    </span>
+                  </div>
+
+                  <div className="space-y-4">
+                    {myTasksPaginated.map((task) => (
+              <Card key={task.id} className="hover:shadow-lg transition-all duration-200 border-0 shadow-sm bg-white">
+                <CardContent className="p-6">
                   <div className="flex items-start justify-between">
                     <div className="flex-1">
-                      <div className="flex items-center space-x-2 mb-2">
-                        <h3 className="font-medium text-gray-900">{task.title}</h3>
-                        <button
-                          onClick={() => toggleTaskExpansion(task.id)}
-                          className="text-gray-400 hover:text-gray-600"
-                        >
-                          {expandedTasks.has(task.id) ? 
-                            <ChevronDown className="h-4 w-4" /> : 
-                            <ChevronRight className="h-4 w-4" />
-                          }
-                        </button>
-                        <Badge className={getPriorityColor(task.priority)}>
+                      <div className="flex items-center space-x-3 mb-3">
+                        <h3 className="font-semibold text-gray-900 text-lg">{task.title}</h3>
+                        <Badge className={`${getPriorityColor(task.priority)} font-medium px-3 py-1`}>
                           {task.priority}
                         </Badge>
-                        <Badge className={getStatusColor(task.status)}>
+                        <Badge className={`${getStatusColor(task.status)} font-medium px-3 py-1`}>
                           {task.status}
                         </Badge>
                       </div>
-                      <p className="text-sm text-gray-600 mb-3">{task.description}</p>
-                      <div className="flex items-center space-x-4 text-sm text-gray-500">
-                        <div className="flex items-center">
-                          <Calendar className="h-4 w-4 mr-1" />
-                          {task.dueDate}
+                      <p className="text-gray-600 mb-4 leading-relaxed">{task.description}</p>
+                      <div className="flex items-center space-x-6 text-sm">
+                        <div className="flex items-center text-gray-500">
+                          <Calendar className="h-4 w-4 mr-2" />
+                          <span className={formatDate(task.dueDate).includes('Overdue') ? 'text-red-600 font-semibold' : formatDate(task.dueDate).includes('Today') ? 'text-orange-600 font-semibold' : 'text-gray-600'}>
+                            {formatDate(task.dueDate)}
+                          </span>
                         </div>
-                        <div className="flex items-center">
-                          <MessageSquare className="h-4 w-4 mr-1" />
-                          {task.comments.length} comments
+                        <div className="flex items-center text-gray-500">
+                          <MessageSquare className="h-4 w-4 mr-2" />
+                          <span>{task.comments.length} comments</span>
                         </div>
                       </div>
                     </div>
                     {task.assignee && (
-                      <div className="flex items-center space-x-2 ml-4">
-                        <div className="w-8 h-8 bg-green-500 rounded-full flex items-center justify-center text-white text-xs font-medium">
+                      <div className="flex items-center space-x-3 ml-6">
+                        <div className="w-10 h-10 bg-gradient-to-br from-blue-400 to-blue-600 rounded-full flex items-center justify-center text-white text-sm font-semibold shadow-md">
                           {task.assignee.avatar}
                         </div>
-                        <span className="text-sm text-gray-600">{task.assignee.name}</span>
+                        <div className="text-right">
+                          <p className="text-sm font-medium text-gray-900">{task.assignee.name}</p>
+                          <p className="text-xs text-gray-500">Assignee</p>
+                        </div>
                       </div>
                     )}
                   </div>
 
-                  {/* Expanded Task Details with Comments */}
-                  {expandedTasks.has(task.id) && (
+                  {/* Task Details with Comments */}
+                  {(
                     <div className="mt-4 pt-4 border-t border-gray-200">
                       <div className="space-y-4">
                         {/* Comments Section */}
@@ -504,8 +606,190 @@ export default function ProjectDetailsPage() {
                   )}
                 </CardContent>
               </Card>
-            ))}
-          </div>
+                  ))}
+                </div>
+
+                  {/* Pagination Controls */}
+                  {myTasksTotalPages > 1 && (
+                    <div className="mt-8">
+                      <SmartPagination
+                        currentPage={myTasksPage}
+                        totalPages={myTasksTotalPages}
+                        onPageChange={(page) => {
+                          setMyTasksPage(page)
+                          // Scroll to top of tasks list
+                          window.scrollTo({ top: 0, behavior: 'smooth' })
+                        }}
+                        className="mb-4"
+                      />
+                      <div className="text-center text-sm text-gray-500">
+                        Showing {((myTasksPage - 1) * tasksPerPage) + 1} to {Math.min(myTasksPage * tasksPerPage, myTasksFiltered.length)} of {myTasksFiltered.length} tasks
+                      </div>
+                    </div>
+                  )}
+                </>
+              )}
+            </>
+          )}
+
+          {/* Team Tasks View */}
+          {taskView === 'team-tasks' && (
+            <>
+              {tasksLoading ? (
+                <Card>
+                  <CardContent className="p-8 text-center">
+                    <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-3"></div>
+                    <p className="text-gray-500">Loading tasks...</p>
+                  </CardContent>
+                </Card>
+              ) : teamTasks.length === 0 ? (
+                <Card>
+                  <CardContent className="p-8 text-center">
+                    <Users className="h-12 w-12 text-gray-300 mx-auto mb-3" />
+                    <p className="text-gray-500">No tasks assigned to team members</p>
+                  </CardContent>
+                </Card>
+              ) : (
+                <>
+                  {/* Filter Bar */}
+                  <div className="flex items-center justify-between bg-gradient-to-r from-gray-50 to-gray-100 p-4 rounded-xl border border-gray-200">
+                    <div className="flex items-center gap-3">
+                      <span className="text-sm font-medium text-gray-700">Filter:</span>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setShowTeamTasksFilterModal(true)}
+                        className="flex items-center gap-2 bg-white hover:bg-gray-50 border-gray-300"
+                      >
+                        <Filter className="h-4 w-4" />
+                        {teamTasksFilter === 'all' ? 'All Tasks' : teamTasksFilter.split('-').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ')}
+                        <span className="text-xs bg-gray-100 text-gray-600 px-2 py-0.5 rounded-full">
+                          {teamTasksFiltered.length}
+                        </span>
+                      </Button>
+                    </div>
+                    <span className="text-sm text-gray-600 font-medium">
+                      {teamTasksFiltered.length} {teamTasksFiltered.length === 1 ? 'task' : 'tasks'}
+                    </span>
+                  </div>
+
+                  <div className="space-y-4">
+                    {teamTasksPaginated.map((task) => (
+              <Card key={task.id} className="hover:shadow-lg transition-all duration-200 border-0 shadow-sm bg-white">
+                <CardContent className="p-6">
+                  <div className="flex items-start justify-between">
+                    <div className="flex-1">
+                      <div className="flex items-center space-x-3 mb-3">
+                        <h3 className="font-semibold text-gray-900 text-lg">{task.title}</h3>
+                        <Badge className={`${getPriorityColor(task.priority)} font-medium px-3 py-1`}>
+                          {task.priority}
+                        </Badge>
+                        <Badge className={`${getStatusColor(task.status)} font-medium px-3 py-1`}>
+                          {task.status}
+                        </Badge>
+                      </div>
+                      <p className="text-gray-600 mb-4 leading-relaxed">{task.description}</p>
+                      <div className="flex items-center space-x-6 text-sm">
+                        <div className="flex items-center text-gray-500">
+                          <Calendar className="h-4 w-4 mr-2" />
+                          <span className={formatDate(task.dueDate).includes('Overdue') ? 'text-red-600 font-semibold' : formatDate(task.dueDate).includes('Today') ? 'text-orange-600 font-semibold' : 'text-gray-600'}>
+                            {formatDate(task.dueDate)}
+                          </span>
+                        </div>
+                        <div className="flex items-center text-gray-500">
+                          <MessageSquare className="h-4 w-4 mr-2" />
+                          <span>{task.comments.length} comments</span>
+                        </div>
+                      </div>
+                    </div>
+                    {task.assignee && (
+                      <div className="flex items-center space-x-3 ml-6">
+                        <div className="w-10 h-10 bg-gradient-to-br from-blue-400 to-blue-600 rounded-full flex items-center justify-center text-white text-sm font-semibold shadow-md">
+                          {task.assignee.avatar}
+                        </div>
+                        <div className="text-right">
+                          <p className="text-sm font-medium text-gray-900">{task.assignee.name}</p>
+                          <p className="text-xs text-gray-500">Assignee</p>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Task Details with Comments */}
+                  {(
+                    <div className="mt-4 pt-4 border-t border-gray-200">
+                      <div className="space-y-4">
+                        {/* Comments Section */}
+                        <div>
+                          <h4 className="text-sm font-medium text-gray-900 mb-3">Comments</h4>
+                          <div className="space-y-3">
+                            {task.comments.map((comment) => (
+                              <div key={comment.id} className="flex space-x-3">
+                                <div className="w-8 h-8 bg-blue-500 rounded-full flex items-center justify-center text-white text-xs font-medium">
+                                  {comment.author.avatar}
+                                </div>
+                                <div className="flex-1">
+                                  <div className="flex items-center space-x-2 mb-1">
+                                    <span className="text-sm font-medium text-gray-900">{comment.author.name}</span>
+                                    <span className="text-xs text-gray-500">
+                                      {comment.timestamp.toLocaleString()}
+                                    </span>
+                                  </div>
+                                  <p className="text-sm text-gray-700">{comment.content}</p>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+
+                        {/* Add Comment Section */}
+                        <div className="border-t border-gray-200 pt-4">
+                          <div className="flex space-x-2">
+                            <Input
+                              placeholder="Add a comment..."
+                              value={newComments[task.id] || ''}
+                              onChange={(e) => setNewComments(prev => ({ ...prev, [task.id]: e.target.value }))}
+                              className="flex-1"
+                            />
+                            <Button 
+                              size="sm" 
+                              onClick={() => addComment(task.id)}
+                              disabled={!newComments[task.id]?.trim()}
+                            >
+                              <Send className="h-4 w-4" />
+                            </Button>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+                  ))}
+                </div>
+
+                  {/* Pagination Controls */}
+                  {teamTasksTotalPages > 1 && (
+                    <div className="mt-8">
+                      <SmartPagination
+                        currentPage={teamTasksPage}
+                        totalPages={teamTasksTotalPages}
+                        onPageChange={(page) => {
+                          setTeamTasksPage(page)
+                          // Scroll to top of tasks list
+                          window.scrollTo({ top: 0, behavior: 'smooth' })
+                        }}
+                        className="mb-4"
+                      />
+                      <div className="text-center text-sm text-gray-500">
+                        Showing {((teamTasksPage - 1) * tasksPerPage) + 1} to {Math.min(teamTasksPage * tasksPerPage, teamTasksFiltered.length)} of {teamTasksFiltered.length} tasks
+                      </div>
+                    </div>
+                  )}
+                </>
+              )}
+            </>
+          )}
         </div>
       )}
 
@@ -550,8 +834,8 @@ export default function ProjectDetailsPage() {
                         <div>
                           <CardTitle className="text-lg">{doc.name}</CardTitle>
                           <CardDescription>{doc.description}</CardDescription>
-                        </div>
                       </div>
+                    </div>
                       <Badge className={getStatusColor(doc.status)}>
                         {doc.status.replace('-', ' ')}
                       </Badge>
@@ -601,49 +885,43 @@ export default function ProjectDetailsPage() {
                                 ? `${doc.content.substring(0, 100)}...` 
                                 : doc.content
                               }
-                            </div>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                  </CardContent>
-                </Card>
-              )
-            })}
             </div>
+          )}
         </div>
       )}
-
-      {activeTab === 'team' && (
-        <div className="space-y-6">
-          <div className="flex justify-between items-center">
-            <h2 className="text-xl font-semibold">Team Members</h2>
-            <Button>
-              <Plus className="h-4 w-4 mr-2" />
-              Invite Member
-            </Button>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {project.teamMembers.map((member) => (
-              <Card key={member.id}>
-                <CardContent className="p-4">
-                  <div className="flex items-center space-x-3">
-                    <div className="w-12 h-12 bg-blue-500 rounded-full flex items-center justify-center text-white font-medium">
-                      {member.avatar}
-                    </div>
-                    <div className="flex-1">
-                      <h3 className="font-medium text-gray-900">{member.name}</h3>
-                      <p className="text-sm text-gray-600">{member.role}</p>
-                      <p className="text-xs text-gray-500">{member.email}</p>
-                    </div>
                   </div>
                 </CardContent>
               </Card>
-            ))}
+              )
+            })}
           </div>
         </div>
       )}
+
+      {/* Filter Modals */}
+      <FilterModal
+        isOpen={showMyTasksFilterModal}
+        onClose={() => setShowMyTasksFilterModal(false)}
+        options={getFilterOptions(myTasks)}
+        selectedFilter={myTasksFilter}
+        onFilterChange={(filter) => {
+          setMyTasksFilter(filter as any)
+          setMyTasksPage(1) // Reset to first page
+        }}
+        title="Filter My Tasks"
+      />
+
+      <FilterModal
+        isOpen={showTeamTasksFilterModal}
+        onClose={() => setShowTeamTasksFilterModal(false)}
+        options={getFilterOptions(teamTasks)}
+        selectedFilter={teamTasksFilter}
+        onFilterChange={(filter) => {
+          setTeamTasksFilter(filter as any)
+          setTeamTasksPage(1) // Reset to first page
+        }}
+        title="Filter Team Tasks"
+      />
     </div>
   )
 }

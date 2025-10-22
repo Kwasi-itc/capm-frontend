@@ -1,5 +1,90 @@
 import { NextRequest, NextResponse } from 'next/server'
 
+export async function POST(request: NextRequest) {
+  try {
+    const body = await request.json()
+    const { name, description, startDate, endDate } = body
+
+    if (!name) {
+      return NextResponse.json(
+        { error: 'Project name is required' },
+        { status: 400 }
+      )
+    }
+
+    // Get Teamwork API credentials
+    const teamworkUrl = process.env.NEXT_PUBLIC_TEAMWORK_API_URL
+    const apiKey = process.env.TEAMWORK_API_KEY
+
+    if (!teamworkUrl || !apiKey) {
+      // Return mock success if credentials not configured
+      console.log('Mock project creation - Teamwork credentials not configured')
+      return NextResponse.json({
+        success: true,
+        project: {
+          id: Date.now().toString(),
+          name,
+          description,
+          status: 'active',
+          startDate,
+          endDate,
+        }
+      })
+    }
+
+    // Create project in Teamwork API V3
+    // Reference: https://apidocs.teamwork.com/docs/teamwork/v3/projects/post-projects-api-v3-projects-json
+    const apiUrl = `${teamworkUrl}/projects/api/v3/projects.json`
+
+    const projectData = {
+      project: {
+        name,
+        description: description || '',
+        startDate: startDate || new Date().toISOString().split('T')[0],
+        endDate: endDate || '',
+        status: 'active',
+      }
+    }
+
+    console.log('Creating project in Teamwork:', projectData)
+
+    const response = await fetch(apiUrl, {
+      method: 'POST',
+      headers: {
+        'Authorization': `Basic ${Buffer.from(`${apiKey}:password`).toString('base64')}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(projectData),
+    })
+
+    console.log('Teamwork API Create Response Status:', response.status)
+
+    if (!response.ok) {
+      const errorText = await response.text()
+      console.error('Teamwork API Create Error:', {
+        status: response.status,
+        error: errorText.substring(0, 200)
+      })
+      throw new Error(`Teamwork API error: ${response.status}`)
+    }
+
+    const data = await response.json()
+    console.log('Teamwork project created:', data)
+
+    return NextResponse.json({
+      success: true,
+      project: data.project,
+    })
+
+  } catch (error) {
+    console.error('Error creating project in Teamwork:', error)
+    return NextResponse.json(
+      { error: 'Failed to create project in Teamwork' },
+      { status: 500 }
+    )
+  }
+}
+
 export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url)

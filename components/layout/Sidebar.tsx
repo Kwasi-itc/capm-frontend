@@ -1,30 +1,61 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
-import { usePathname } from 'next/navigation'
+import { usePathname, useRouter } from 'next/navigation'
 import { cn } from '@/lib/utils'
 import { useAuthStore } from '@/lib/stores/authStore'
+import { useProjectPlanStore } from '@/lib/stores/projectPlanStore'
 import { 
   Home, 
   FolderOpen, 
   MessageSquare, 
   ChevronLeft,
   ChevronRight,
-  FileText
+  FileText,
+  LogOut
 } from 'lucide-react'
+import { JumpToModal, type JumpToOption } from '@/components/ui/jump-to-modal'
 
 const navigation = [
-  { name: 'Dashboard', href: '/dashboard', icon: Home },
+  { name: 'Playground', href: '/playground', icon: MessageSquare },
   { name: 'Projects', href: '/projects', icon: FolderOpen },
   { name: 'Project Plan', href: '/workspace', icon: FileText },
-  { name: 'Playground', href: '/playground', icon: MessageSquare },
 ]
 
 export default function Sidebar() {
   const [collapsed, setCollapsed] = useState(false)
   const pathname = usePathname()
+  const router = useRouter()
   const { user, logout } = useAuthStore()
+  const { plans } = useProjectPlanStore()
+
+  const [showJump, setShowJump] = useState(false)
+  const [jumpOptions, setJumpOptions] = useState<JumpToOption[]>([])
+  const [selectedId, setSelectedId] = useState<string | undefined>(undefined)
+  const [jumpMode, setJumpMode] = useState<"projects" | "plans" | undefined>(undefined)
+
+  // Recent project plans – latest 4 by updatedAt
+  const recentPlans = useMemo(() => {
+    return [...plans]
+      .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime())
+      .slice(0, 4)
+  }, [plans])
+
+  // Recent projects cache (basic) from API
+  const [recentProjects, setRecentProjects] = useState<any[]>([])
+  useEffect(() => {
+    // Load small list once for sidebar preview
+    ;(async () => {
+      try {
+        const res = await fetch('/api/teamwork/projects?page=1&limit=4')
+        if (res.ok) {
+          const data = await res.json()
+          setRecentProjects((data.projects || []).slice(0,4))
+        }
+      } catch {}
+    })()
+  }, [])
 
   return (
     <div className={cn(
@@ -68,8 +99,8 @@ export default function Sidebar() {
       </div>
 
       {/* Navigation */}
-      <nav className="flex-1 px-4 pt-6">
-        <ul className="space-y-3">
+      <nav className="flex-1 px-4 pt-6 flex flex-col">
+        <ul className="space-y-3 flex-1">
           {navigation.map((item) => {
             const isActive = pathname === item.href
             return (
@@ -84,28 +115,133 @@ export default function Sidebar() {
                     collapsed && "justify-center px-2"
                   )}
                   title={collapsed ? item.name : undefined}
+                  onClick={async (e) => {
+                    // Intercept Projects and Project Plan to open Jump sheet
+                    if (!collapsed && (item.href === '/projects' || item.href === '/workspace')) {
+                      e.preventDefault()
+                      if (item.href === '/projects') {
+                        // Build project options
+                        try {
+                          const res = await fetch('/api/teamwork/projects?page=1&limit=50')
+                          const data = res.ok ? await res.json() : { projects: [] }
+                          const opts: JumpToOption[] = (data.projects || []).map((p: any) => ({
+                            id: p.id,
+                            title: p.name,
+                            type: 'project',
+                            starred: p.starred || false,
+                          }))
+                          setJumpOptions(opts)
+                          setSelectedId(undefined)
+                          setJumpMode('projects')
+                          setShowJump(true)
+                        } catch {
+                          setJumpOptions([])
+                          setJumpMode('projects')
+                          setShowJump(true)
+                        }
+                      } else {
+                        const opts: JumpToOption[] = plans.map(p => ({
+                          id: p.id,
+                          title: p.name,
+                          description: p.description,
+                          type: 'project',
+                        }))
+                        setJumpOptions(opts)
+                        setSelectedId(undefined)
+                        setJumpMode('plans')
+                        setShowJump(true)
+                      }
+                    }
+                  }}
                 >
                   <item.icon className="h-5 w-5" />
                   {!collapsed && <span className="ml-3 text-sm font-medium">{item.name}</span>}
                 </Link>
+                {/* Subnavigation: recent items */}
+                {!collapsed && item.href === '/projects' && recentProjects.length > 0 && (
+                  <div className="mt-2 ml-10 space-y-1.5">
+                    {recentProjects.slice(0,4).map((p: any) => (
+                      <button
+                        key={p.id}
+                        className="w-full text-left text-xs text-gray-300 hover:text-white transition-colors flex items-center justify-between pr-2 py-2"
+                        onClick={() => router.push(`/projects/${p.id}`)}
+                      >
+                        <span className="truncate">{p.name}</span>
+                        <ChevronRight className="h-3 w-3 opacity-60" />
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {!collapsed && item.href === '/workspace' && recentPlans.length > 0 && (
+                  <div className="mt-2 ml-10 space-y-1.5">
+                    {recentPlans.map((p) => (
+                      <button
+                        key={p.id}
+                        className="w-full text-left text-xs text-gray-300 hover:text-white transition-colors flex items-center justify-between pr-2 py-2"
+                        onClick={() => router.push(`/workspace/plans/${p.id}`)}
+                      >
+                        <span className="truncate">{p.name}</span>
+                        <ChevronRight className="h-3 w-3 opacity-60" />
+                      </button>
+                    ))}
+                  </div>
+                )}
               </li>
             )
           })}
         </ul>
+
+        {/* Logout Button */}
+        <div className="mt-4">
+          <button
+            onClick={() => {
+              logout()
+              router.push('/login')
+            }}
+            className={cn(
+              "flex items-center w-full px-4 py-3 rounded-lg text-gray-300 hover:bg-sidebar-hover hover:text-white transition-colors",
+              collapsed && "justify-center px-2"
+            )}
+            title={collapsed ? "Logout" : undefined}
+          >
+            <LogOut className="h-5 w-5" />
+            {!collapsed && <span className="ml-3 text-sm font-medium">Logout</span>}
+          </button>
+        </div>
       </nav>
 
-      {/* Bottom section - User profile only */}
+      {/* Jump To Sheet */}
+      <JumpToModal
+        isOpen={showJump}
+        onClose={() => setShowJump(false)}
+        options={jumpOptions}
+        onSelect={(opt) => {
+          // Route based on whether it's a project or plan
+          // We use heuristic: if the id exists in plans, go to plan page else project details
+          const isPlan = plans.some(p => p.id === opt.id)
+          if (isPlan) router.push(`/workspace/plans/${opt.id}`)
+          else router.push(`/projects/${opt.id}`)
+        }}
+        selectedId={selectedId}
+        leftOffset={collapsed ? 64 : 256}
+        mode={jumpMode}
+        onAdd={jumpMode === 'plans' ? () => {
+          router.push('/workspace?action=create')
+        } : undefined}
+      />
+
+      {/* Bottom section - User profile */}
       <div className="p-4 border-t border-gray-700">
         <div className={cn(
           "flex items-center",
           collapsed ? "justify-center" : "space-x-3"
         )}>
-          <div className="w-8 h-8 bg-green-500 rounded-full flex items-center justify-center text-white text-sm font-medium">
+          <div className="w-10 h-10 bg-gradient-to-br from-green-400 to-green-600 rounded-full flex items-center justify-center text-white text-sm font-semibold shadow-lg">
             {user?.name?.split(' ').map(n => n[0]).join('').toUpperCase() || 'U'}
           </div>
           {!collapsed && (
             <div className="flex-1 min-w-0">
-              <p className="text-sm text-white truncate">
+              <p className="text-sm font-medium text-white truncate">
                 {user?.name || 'User'}
               </p>
               <p className="text-xs text-gray-400 truncate">

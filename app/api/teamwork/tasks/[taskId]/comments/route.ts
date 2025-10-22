@@ -16,8 +16,18 @@ export async function GET(
       return NextResponse.json({ error: 'API credentials not configured' }, { status: 500 })
     }
 
-    const commentsUrl = `${teamworkUrl}/tasks/${taskId}/comments.json`
-    const response = await fetch(commentsUrl, {
+    // Use Teamwork V3 API endpoint
+    const commentsUrl = `${teamworkUrl}/projects/api/v3/tasks/${taskId}/comments.json`
+    
+    // Add query parameters for enhanced data
+    const queryParams = new URLSearchParams({
+      'include': 'users,reactions',
+      'pageSize': '100',
+      'orderBy': 'date',
+      'orderMode': 'asc'
+    })
+
+    const response = await fetch(`${commentsUrl}?${queryParams}`, {
       headers: {
         'Authorization': `Basic ${Buffer.from(`${apiKey}:password`).toString('base64')}`,
         'Content-Type': 'application/json',
@@ -29,16 +39,28 @@ export async function GET(
     }
 
     const commentsData = await response.json()
-    const comments = commentsData.comments?.map((comment: any) => ({
-      id: comment.id,
-      content: comment.body,
-      author: {
-        id: comment.authorId,
-        name: `${comment.authorFirstname} ${comment.authorLastname}`,
-        avatar: `${comment.authorFirstname?.[0] || ''}${comment.authorLastname?.[0] || ''}`,
-      },
-      timestamp: new Date(comment.datetime)
-    })) || []
+    console.log('Comments V3 API Response:', JSON.stringify(commentsData, null, 2).substring(0, 500))
+    
+    const comments = commentsData.comments?.map((comment: any) => {
+      // Get author from included users data
+      const authorId = comment.postedByUserId || comment.userId || comment.authorId
+      const authorData = commentsData.included?.users?.[authorId]
+      
+      return {
+        id: comment.id?.toString() || '',
+        content: comment.body || comment.text || '',
+        author: {
+          id: authorId?.toString() || '',
+          name: authorData 
+            ? `${authorData.firstName || ''} ${authorData.lastName || ''}`.trim()
+            : 'Unknown User',
+          avatar: authorData
+            ? `${authorData.firstName?.[0] || ''}${authorData.lastName?.[0] || ''}`
+            : 'U',
+        },
+        timestamp: new Date(comment.postedOn || comment.createdAt || comment.datetime || Date.now())
+      }
+    }) || []
 
     return NextResponse.json({ comments })
 
@@ -69,7 +91,9 @@ export async function POST(
       return NextResponse.json({ error: 'API credentials not configured' }, { status: 500 })
     }
 
+    // Use Teamwork V1 API endpoint for creating comments (as per documentation)
     const commentsUrl = `${teamworkUrl}/tasks/${taskId}/comments.json`
+    
     const response = await fetch(commentsUrl, {
       method: 'POST',
       headers: {
@@ -79,25 +103,86 @@ export async function POST(
       body: JSON.stringify({
         comment: {
           body: content,
-          notify: 'true'
+          notify: 'true', // Notify assignees and followers
+          'content-type': 'text', // text or html
+          ...(authorId && { 'author-id': authorId })
         }
       }),
     })
 
     if (!response.ok) {
+      const errorText = await response.text()
+      console.error('Failed to add comment:', response.status, errorText)
       throw new Error(`Teamwork API error: ${response.status}`)
     }
 
     const commentData = await response.json()
+    console.log('Add Comment API Response:', JSON.stringify(commentData, null, 2))
+    
+    // Fetch the newly created comment to get full details
+    // V1 API returns the comment ID in commentId field
+    const newCommentId = commentData.commentId || commentData.id || commentData.comment?.id
+    console.log('New Comment ID:', newCommentId)
+    
+    if (newCommentId) {
+      try {
+        const getCommentsUrl = `${teamworkUrl}/projects/api/v3/tasks/${taskId}/comments.json`
+        const getParams = new URLSearchParams({
+          'include': 'users',
+          'pageSize': '1',
+          'orderBy': 'date',
+          'orderMode': 'desc' // Get latest comment
+        })
+        
+        const getResponse = await fetch(`${getCommentsUrl}?${getParams}`, {
+          headers: {
+            'Authorization': `Basic ${Buffer.from(`${apiKey}:password`).toString('base64')}`,
+            'Content-Type': 'application/json',
+          },
+        })
+        
+        if (getResponse.ok) {
+          const getCommentsData = await getResponse.json()
+          console.log('Get Comments Response:', JSON.stringify(getCommentsData, null, 2))
+          const latestComment = getCommentsData.comments?.[0]
+          
+          if (latestComment) {
+            const authorId = latestComment.postedByUserId || latestComment.userId
+            const authorData = getCommentsData.included?.users?.[authorId]
+            
+            const newComment = {
+              id: latestComment.id?.toString() || newCommentId.toString(),
+              content: latestComment.body || content,
+              author: {
+                id: authorId?.toString() || '',
+                name: authorData 
+                  ? `${authorData.firstName || ''} ${authorData.lastName || ''}`.trim()
+                  : 'You',
+                avatar: authorData
+                  ? `${authorData.firstName?.[0] || ''}${authorData.lastName?.[0] || ''}`
+                  : 'Y',
+              },
+              timestamp: new Date(latestComment.postedOn || latestComment.createdAt || Date.now())
+            }
+            
+            return NextResponse.json({ comment: newComment })
+          }
+        }
+      } catch (fetchError) {
+        console.error('Error fetching new comment details:', fetchError)
+      }
+    }
+    
+    // Fallback if we can't fetch the full comment details
     const newComment = {
-      id: commentData.comment.id,
-      content: commentData.comment.body,
+      id: newCommentId?.toString() || Date.now().toString(),
+      content: content,
       author: {
-        id: commentData.comment.authorId,
-        name: `${commentData.comment.authorFirstname} ${commentData.comment.authorLastname}`,
-        avatar: `${commentData.comment.authorFirstname?.[0] || ''}${commentData.comment.authorLastname?.[0] || ''}`,
+        id: authorId || 'current-user',
+        name: 'You',
+        avatar: 'Y',
       },
-      timestamp: new Date(commentData.comment.datetime)
+      timestamp: new Date()
     }
 
     return NextResponse.json({ comment: newComment })

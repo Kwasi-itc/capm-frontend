@@ -85,12 +85,4 @@ export const DOCUMENT_TEMPLATES: DocumentTemplate[] = [
     requiredPreviousDoc: 'technical-architecture',
     order: 3,
   },
-  {
-    type: 'tasks-list',
-    name: 'Tasks List',
-    description: 'Create a detailed list of tasks and deliverables',
-    icon: 'CheckSquare',
-    requiredPreviousDoc: 'technical-architecture',
-    order: 4,
-  },
 ]

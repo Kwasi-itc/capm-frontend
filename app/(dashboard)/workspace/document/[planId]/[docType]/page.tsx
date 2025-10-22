@@ -10,15 +10,13 @@ import type { DocumentType } from '@/types/project-plan'
 import {
   ArrowLeft,
   Check,
-  X,
   Sparkles,
   Send,
   Copy,
   Download,
   Clock,
-  User,
   MessageSquare,
-  RefreshCw
+  Loader2
 } from 'lucide-react'
 
 const statusConfig = {
@@ -26,8 +24,13 @@ const statusConfig = {
   'generating': { label: 'Generating...', color: 'bg-blue-100 text-blue-800' },
   'under-review': { label: 'Under Review', color: 'bg-yellow-100 text-yellow-800' },
   'approved': { label: 'Approved', color: 'bg-green-100 text-green-800' },
-  'rejected': { label: 'Rejected', color: 'bg-red-100 text-red-800' },
 }
+
+// Helper to turn a doc type slug into "Title Case" (eg "work-breakdown" ➜ "Work Breakdown")
+const formatDocType = (slug: string) =>
+  slug
+    .replace(/-/g, ' ')
+    .replace(/\b\w/g, (c) => c.toUpperCase())
 
 export default function DocumentViewPage() {
   const params = useParams()
@@ -35,10 +38,11 @@ export default function DocumentViewPage() {
   const planId = params.planId as string
   const docType = params.docType as DocumentType
 
-  const { plans, updateDocumentStatus, addModificationRequest } = useProjectPlanStore()
+  const { plans, updateDocumentStatus, addModificationRequest, generateDocument, canGenerateDocument } = useProjectPlanStore()
   const [modificationRequest, setModificationRequest] = useState('')
   const [showModificationInput, setShowModificationInput] = useState(false)
   const [copySuccess, setCopySuccess] = useState(false)
+  const [isGenerating, setIsGenerating] = useState(false)
 
   const plan = plans.find(p => p.id === planId)
   
@@ -59,15 +63,142 @@ export default function DocumentViewPage() {
 
   const document = getDocumentByType(docType)
 
-  if (!plan || !document) {
+  const handleGenerate = async () => {
+    setIsGenerating(true)
+    try {
+      const response = await fetch('/api/ai/generate-document', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          type: docType,
+          description: plan?.description || '',
+        }),
+      })
+
+      if (!response.ok) throw new Error('Failed to generate document')
+
+      const data = await response.json()
+      generateDocument(planId, docType, data.content)
+    } catch (error) {
+      console.error('Error generating document:', error)
+      alert('Failed to generate document. Please try again.')
+    } finally {
+      setIsGenerating(false)
+    }
+  }
+
+  // Auto-generate document if it doesn't exist
+  useEffect(() => {
+    if (!plan) return
+    if (document) return
+    if (isGenerating) return
+    if (!canGenerateDocument(planId, docType)) return
+
+    // Auto-trigger generation
+    handleGenerate()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [plan, document, docType, planId])
+
+  if (!plan) {
     return (
       <div className="p-6">
         <Button variant="outline" onClick={() => router.push('/workspace')}>
           <ArrowLeft className="h-4 w-4 mr-2" />
-          Back to Project Plan
+          Back to Workspace
         </Button>
         <div className="mt-8 text-center">
-          <p className="text-gray-600">Document not found</p>
+          <p className="text-gray-600">Plan not found</p>
+        </div>
+      </div>
+    )
+  }
+
+  // Show generating state when document doesn't exist yet
+  if (!document) {
+    const canGenerate = canGenerateDocument(planId, docType)
+    
+    return (
+      <div className="min-h-screen bg-gray-50">
+        {/* Header */}
+        <div className="bg-white border-b sticky top-0 z-10">
+          <div className="max-w-7xl mx-auto px-6 py-4">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center space-x-4">
+                <Button variant="ghost" onClick={() => router.push(`/workspace/plans/${planId}`)}>
+                  <ArrowLeft className="h-4 w-4 mr-2" />
+                  Back
+                </Button>
+                <div className="h-8 w-px bg-gray-300"></div>
+                <div>
+                  <h1 className="text-xl font-bold text-gray-900">{`${formatDocType(docType)} Document`}</h1>
+                  <p className="text-sm text-gray-600">{plan.name}</p>
+                </div>
+              </div>
+              
+              <div className="flex items-center space-x-3">
+                {isGenerating && (
+                  <Badge className="bg-blue-100 text-blue-800">
+                    Generating...
+                  </Badge>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Main Content */}
+        <div className="max-w-4xl mx-auto px-6 py-12">
+          <Card>
+            <CardContent className="p-12 text-center">
+              {isGenerating ? (
+                <>
+                  <Loader2 className="h-16 w-16 text-blue-600 animate-spin mx-auto mb-6" />
+                  <h2 className="text-2xl font-bold text-gray-900 mb-3">
+                    Generating Your Document
+                  </h2>
+                  <p className="text-gray-600 mb-6">
+                    Our AI is creating a comprehensive {formatDocType(docType).toLowerCase()} document based on your project details.
+                    This may take a minute...
+                  </p>
+                  <div className="flex items-center justify-center space-x-2 text-sm text-gray-500">
+                    <Sparkles className="h-4 w-4" />
+                    <span>AI is analyzing your requirements</span>
+                  </div>
+                </>
+              ) : canGenerate ? (
+                <>
+                  <Sparkles className="h-16 w-16 text-blue-600 mx-auto mb-6" />
+                  <h2 className="text-2xl font-bold text-gray-900 mb-3">
+                    Generate {formatDocType(docType)} Document
+                  </h2>
+                  <p className="text-gray-600 mb-6">
+                    This document hasn't been generated yet. Click the button below to generate it using AI.
+                  </p>
+                  <Button onClick={handleGenerate} size="lg" className="bg-blue-600 hover:bg-blue-700">
+                    <Sparkles className="h-5 w-5 mr-2" />
+                    Generate Document
+                  </Button>
+                </>
+              ) : (
+                <>
+                  <Clock className="h-16 w-16 text-gray-400 mx-auto mb-6" />
+                  <h2 className="text-2xl font-bold text-gray-900 mb-3">
+                    Prerequisites Required
+                  </h2>
+                  <p className="text-gray-600 mb-6">
+                    You need to complete the previous documents before generating this one.
+                  </p>
+                  <Button 
+                    variant="outline" 
+                    onClick={() => router.push(`/workspace/plans/${planId}`)}
+                  >
+                    <ArrowLeft className="h-4 w-4 mr-2" />
+                    Back to Project Plan
+                  </Button>
+                </>
+              )}
+            </CardContent>
+          </Card>
         </div>
       </div>
     )
@@ -76,18 +207,8 @@ export default function DocumentViewPage() {
   const handleApprove = () => {
     updateDocumentStatus(planId, docType, 'approved')
     setTimeout(() => {
-      router.push('/workspace')
+      router.push(`/workspace/plans/${planId}`)
     }, 1000)
-  }
-
-  const handleReject = () => {
-    const reason = prompt('Please provide a reason for rejection:')
-    if (reason) {
-      updateDocumentStatus(planId, docType, 'rejected', reason)
-      setTimeout(() => {
-        router.push('/workspace')
-      }, 1000)
-    }
   }
 
   const handleRequestModification = () => {
@@ -109,12 +230,20 @@ export default function DocumentViewPage() {
   }
 
   const downloadDocument = () => {
-    const blob = new Blob([document.content], { type: 'text/plain' })
+    // guard for SSR
+    if (typeof window === 'undefined') return
+    if (!document.content) return
+
+    const blob = new Blob([document.content], { type: 'text/plain;charset=utf-8' })
     const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = `${plan.name}-${docType}.txt`
-    a.click()
+
+    const link = window.document.createElement('a')
+    link.style.display = 'none'
+    link.href = url
+    link.download = `${plan.name}-${formatDocType(docType)}.txt`
+    window.document.body.appendChild(link)
+    link.click()
+    window.document.body.removeChild(link)
     URL.revokeObjectURL(url)
   }
 
@@ -127,13 +256,13 @@ export default function DocumentViewPage() {
         <div className="max-w-7xl mx-auto px-6 py-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center space-x-4">
-              <Button variant="ghost" onClick={() => router.push('/workspace')}>
+              <Button variant="ghost" onClick={() => router.push(`/workspace/plans/${planId}`)}>
                 <ArrowLeft className="h-4 w-4 mr-2" />
                 Back
               </Button>
               <div className="h-8 w-px bg-gray-300"></div>
               <div>
-                <h1 className="text-xl font-bold text-gray-900">{document.title}</h1>
+                <h1 className="text-xl font-bold text-gray-900">{`${formatDocType(docType)} Document`}</h1>
                 <p className="text-sm text-gray-600">{plan.name}</p>
               </div>
             </div>
@@ -183,16 +312,7 @@ export default function DocumentViewPage() {
                       Approve Document
                     </Button>
 
-                    <Button
-                      onClick={handleReject}
-                      variant="destructive"
-                      className="w-full"
-                    >
-                      <X className="h-4 w-4 mr-2" />
-                      Reject Document
-                    </Button>
-
-                    <div className="border-t pt-3">
+                    <div className="border-t pt-3 mt-3">
                       {!showModificationInput ? (
                         <Button
                           variant="outline"
@@ -263,28 +383,6 @@ export default function DocumentViewPage() {
                     >
                       <Download className="h-4 w-4 mr-2" />
                       Download Document
-                    </Button>
-                  </CardContent>
-                </Card>
-              )}
-
-              {document.status === 'rejected' && document.rejectedReason && (
-                <Card className="border-red-200">
-                  <CardContent className="p-4">
-                    <div className="flex items-start space-x-2 text-red-600 mb-3">
-                      <X className="h-5 w-5 mt-0.5" />
-                      <div>
-                        <p className="font-semibold text-sm">Document Rejected</p>
-                        <p className="text-sm mt-1">{document.rejectedReason}</p>
-                      </div>
-                    </div>
-                    <Button
-                      variant="outline"
-                      className="w-full"
-                      onClick={() => router.push('/workspace')}
-                    >
-                      <RefreshCw className="h-4 w-4 mr-2" />
-                      Regenerate Document
                     </Button>
                   </CardContent>
                 </Card>
