@@ -43,6 +43,7 @@ export default function DocumentViewPage() {
   const [showModificationInput, setShowModificationInput] = useState(false)
   const [copySuccess, setCopySuccess] = useState(false)
   const [isGenerating, setIsGenerating] = useState(false)
+  const [isEditing, setIsEditing] = useState(false)
   // editable document text shown in the in-page editor
   const [editableContent, setEditableContent] = useState<string>('')
 
@@ -296,11 +297,38 @@ export default function DocumentViewPage() {
             <Card>
               <CardContent className="p-8">
                 <div className="prose prose-sm max-w-none">
-                  <textarea
-                    className="w-full h-[60vh] p-4 font-mono text-sm border rounded-md focus:ring-2 focus:ring-blue-500 focus:outline-none whitespace-pre"
-                    value={editableContent}
-                    onChange={(e) => setEditableContent(e.target.value)}
-                  />
+                  {/* Edit toggle */}
+                  <div className="flex justify-end mb-2">
+                    {isEditing ? (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => setIsEditing(false)}
+                      >
+                        Done
+                      </Button>
+                    ) : (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => setIsEditing(true)}
+                      >
+                        Edit
+                      </Button>
+                    )}
+                  </div>
+
+                  {isEditing ? (
+                    <textarea
+                      className="w-full h-[60vh] p-4 font-mono text-sm border rounded-md focus:ring-2 focus:ring-blue-500 focus:outline-none whitespace-pre"
+                      value={editableContent}
+                      onChange={(e) => setEditableContent(e.target.value)}
+                    />
+                  ) : (
+                    <pre className="whitespace-pre-wrap font-sans text-sm">
+                      {editableContent}
+                    </pre>
+                  )}
                 </div>
               </CardContent>
             </Card>
