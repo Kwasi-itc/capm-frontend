@@ -45,6 +45,38 @@ export async function GET(
     const tasksData = await tasksResponse.json()
     console.log('Tasks API Response:', JSON.stringify(tasksData, null, 2).substring(0, 500))
 
+    // -----------------------------------------------------------
+    //  Helper to resolve a Teamwork user → { name, avatar }
+    //  (cache results so we only hit the API once per person)
+    // -----------------------------------------------------------
+    const personCache = new Map<string, { name: string; avatar: string }>()
+    const getPerson = async (personId: string | number) => {
+      const id = personId?.toString()
+      if (!id) return null
+      if (personCache.has(id)) return personCache.get(id)
+
+      try {
+        const personRes = await fetch(`${teamworkUrl}/people/${id}.json`, {
+          headers: {
+            Authorization: `Basic ${Buffer.from(`${apiKey}:password`).toString('base64')}`,
+            'Content-Type': 'application/json',
+          },
+        })
+        if (personRes.ok) {
+          const personJson = await personRes.json()
+          const p = personJson.person || {}
+          const name = `${p.firstName || ''} ${p.lastName || ''}`.trim() || 'Unknown User'
+          const avatar = (p.firstName?.[0] || '') + (p.lastName?.[0] || '') || 'U'
+          const data = { name, avatar }
+          personCache.set(id, data)
+          return data
+        }
+      } catch (err) {
+        console.error('Error fetching person', id, err)
+      }
+      return null
+    }
+
     // Transform tasks data
     const tasks = await Promise.all((tasksData.tasks || []).map(async (task: any) => {
       // Get assignee from included data
@@ -92,27 +124,30 @@ export async function GET(
 
         if (commentsResponse.ok) {
           const commentsData = await commentsResponse.json()
-          comments = (commentsData.comments || []).map((comment: any) => {
-            const authorId = comment.postedByUserId || comment.userId || comment.authorId
-            const authorData = commentsData.included?.users?.[authorId]
+          comments = await Promise.all(
+            (commentsData.comments || []).map(async (comment: any) => {
+              const authorId = comment.postedByUserId || comment.userId || comment.authorId
+              let authorData = commentsData.included?.users?.[authorId]
 
-            return {
-              id: comment.id?.toString() || Math.random().toString(),
-              content: comment.body || comment.content || comment.text || '',
-              author: {
-                id: authorId?.toString() || '0',
-                name: authorData
-                  ? `${authorData.firstName || ''} ${authorData.lastName || ''}`.trim()
-                  : 'Unknown User',
-                avatar: authorData
-                  ? (authorData.firstName?.[0] || '') + (authorData.lastName?.[0] || '')
-                  : 'U',
-              },
-              timestamp: new Date(
-                comment.postedOn || comment.createdAt || comment.createdOn || Date.now()
-              ),
-            }
-          })
+              // Fallback – fetch person if not included
+              if (!authorData) {
+                authorData = await getPerson(authorId)
+              }
+
+              return {
+                id: comment.id?.toString() || Math.random().toString(),
+                content: comment.body || comment.content || comment.text || '',
+                author: {
+                  id: authorId?.toString() || '0',
+                  name: authorData?.name || 'Unknown User',
+                  avatar: authorData?.avatar || 'U',
+                },
+                timestamp: new Date(
+                  comment.postedOn || comment.createdAt || comment.createdOn || Date.now()
+                ),
+              }
+            })
+          )
         }
       } catch (err) {
         console.error('Error fetching comments for task', task.id, err)

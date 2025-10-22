@@ -40,27 +40,59 @@ export async function GET(
 
     const commentsData = await response.json()
     console.log('Comments V3 API Response:', JSON.stringify(commentsData, null, 2).substring(0, 500))
-    
-    const comments = commentsData.comments?.map((comment: any) => {
-      // Get author from included users data
-      const authorId = comment.postedByUserId || comment.userId || comment.authorId
-      const authorData = commentsData.included?.users?.[authorId]
-      
-      return {
-        id: comment.id?.toString() || '',
-        content: comment.body || comment.text || '',
-        author: {
-          id: authorId?.toString() || '',
-          name: authorData 
-            ? `${authorData.firstName || ''} ${authorData.lastName || ''}`.trim()
-            : 'Unknown User',
-          avatar: authorData
-            ? `${authorData.firstName?.[0] || ''}${authorData.lastName?.[0] || ''}`
-            : 'U',
-        },
-        timestamp: new Date(comment.postedOn || comment.createdAt || comment.datetime || Date.now())
+
+    // Local person cache
+    const personCache = new Map<string, { name: string; avatar: string }>()
+    const getPerson = async (personId: string | number) => {
+      const id = personId?.toString()
+      if (!id) return null
+      if (personCache.has(id)) return personCache.get(id)
+
+      try {
+        const personRes = await fetch(`${teamworkUrl}/people/${id}.json`, {
+          headers: {
+            Authorization: `Basic ${Buffer.from(`${apiKey}:password`).toString('base64')}`,
+            'Content-Type': 'application/json',
+          },
+        })
+        if (personRes.ok) {
+          const personJson = await personRes.json()
+          const p = personJson.person || {}
+          const name = `${p.firstName || ''} ${p.lastName || ''}`.trim() || 'Unknown User'
+          const avatar = (p.firstName?.[0] || '') + (p.lastName?.[0] || '') || 'U'
+          const data = { name, avatar }
+          personCache.set(id, data)
+          return data
+        }
+      } catch (err) {
+        console.error('Error fetching person', id, err)
       }
-    }) || []
+      return null
+    }
+
+    const comments = await Promise.all(
+      (commentsData.comments || []).map(async (comment: any) => {
+        const authorId = comment.postedByUserId || comment.userId || comment.authorId
+        let authorData = commentsData.included?.users?.[authorId]
+
+        if (!authorData) {
+          authorData = await getPerson(authorId)
+        }
+
+        return {
+          id: comment.id?.toString() || '',
+          content: comment.body || comment.text || '',
+          author: {
+            id: authorId?.toString() || '',
+            name: authorData?.name || 'Unknown User',
+            avatar: authorData?.avatar || 'U',
+          },
+          timestamp: new Date(
+            comment.postedOn || comment.createdAt || comment.datetime || Date.now()
+          ),
+        }
+      })
+    )
 
     return NextResponse.json({ comments })
 
