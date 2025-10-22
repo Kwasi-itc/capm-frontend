@@ -27,7 +27,7 @@ export async function GET(
       includeCompletedSubtasks: 'true',
       // Ask Teamwork to embed related entities so each task comes
       // with its comments, tags and users in a single response
-      include: 'comments,tags,users',
+      include: 'tags,users',
     })
 
     const tasksResponse = await fetch(`${tasksUrl}?${tasksParams}`, {
@@ -46,7 +46,7 @@ export async function GET(
     console.log('Tasks API Response:', JSON.stringify(tasksData, null, 2).substring(0, 500))
 
     // Transform tasks data
-    const tasks = (tasksData.tasks || []).map((task: any) => {
+    const tasks = await Promise.all((tasksData.tasks || []).map(async (task: any) => {
       // Get assignee from included data
       let assignee = null
       if (task.assigneeUserIds && task.assigneeUserIds.length > 0) {
@@ -79,28 +79,43 @@ export async function GET(
         priority = 'low'
       }
 
-      // Get comments from included data
-      const comments = []
-      if (task.comments && Array.isArray(task.comments)) {
-        for (const comment of task.comments) {
-          const authorId = comment.authorId || comment.postedByUserId
-          const authorData = tasksData.included?.users?.[authorId]
-          
-          comments.push({
-            id: comment.id?.toString() || Math.random().toString(),
-            content: comment.body || comment.content || comment.text || '',
-            author: {
-              id: authorId?.toString() || '0',
-              name: authorData 
-                ? `${authorData.firstName || ''} ${authorData.lastName || ''}`.trim()
-                : 'Unknown User',
-              avatar: authorData
-                ? (authorData.firstName?.[0] || '') + (authorData.lastName?.[0] || '')
-                : 'U',
-            },
-            timestamp: new Date(comment.postedOn || comment.createdAt || comment.createdOn || Date.now()),
+      // Fetch comments via Teamwork comments endpoint (V1)
+      let comments: any[] = []
+      try {
+        const commentsUrl = `${teamworkUrl}/tasks/${task.id}/comments.json?page=1&pageSize=100`
+        const commentsResponse = await fetch(commentsUrl, {
+          headers: {
+            'Authorization': `Basic ${Buffer.from(`${apiKey}:password`).toString('base64')}`,
+            'Content-Type': 'application/json',
+          },
+        })
+
+        if (commentsResponse.ok) {
+          const commentsData = await commentsResponse.json()
+          comments = (commentsData.comments || []).map((comment: any) => {
+            const authorId = comment.postedByUserId || comment.userId || comment.authorId
+            const authorData = commentsData.included?.users?.[authorId]
+
+            return {
+              id: comment.id?.toString() || Math.random().toString(),
+              content: comment.body || comment.content || comment.text || '',
+              author: {
+                id: authorId?.toString() || '0',
+                name: authorData
+                  ? `${authorData.firstName || ''} ${authorData.lastName || ''}`.trim()
+                  : 'Unknown User',
+                avatar: authorData
+                  ? (authorData.firstName?.[0] || '') + (authorData.lastName?.[0] || '')
+                  : 'U',
+              },
+              timestamp: new Date(
+                comment.postedOn || comment.createdAt || comment.createdOn || Date.now()
+              ),
+            }
           })
         }
+      } catch (err) {
+        console.error('Error fetching comments for task', task.id, err)
       }
 
       // Get tags
