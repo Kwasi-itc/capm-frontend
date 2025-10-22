@@ -97,7 +97,8 @@ export default function PlansIndexPage() {
                 Start a new project by providing a name and description. You can also upload supporting files.
               </CardDescription>
             </CardHeader>
-            <CardContent className="space-y-4">
+            <CardContent className="flex flex-col h-full">
+              <div className="space-y-4 overflow-y-auto pr-1">
               <div className="space-y-2">
                 <label className="text-sm font-medium">Project Name *</label>
                 <Input
@@ -165,7 +166,8 @@ export default function PlansIndexPage() {
                 )}
               </div>
 
-              <div className="flex space-x-3 pt-4">
+              </div>
+              <div className="flex space-x-3 pt-4 sticky bottom-0 bg-white border-t border-gray-200">
                 <Button
                   onClick={handleCreatePlan}
                   className="flex-1"
