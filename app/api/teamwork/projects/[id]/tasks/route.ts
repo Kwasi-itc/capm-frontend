@@ -66,8 +66,13 @@ export async function GET(
           const personJson = await personRes.json()
           const p = personJson.person || {}
           const name = `${p['first-name'] || ''} ${p['last-name'] || ''}`.trim() || 'Unknown User'
-          const avatar = (p.firstName?.[0] || '') + (p.lastName?.[0] || '') || 'U'
+          const avatar =
+            (p['first-name']?.[0] || p.firstName?.[0] || '') +
+            (p['last-name']?.[0] || p.lastName?.[0] || '') ||
+            'U'
+
           const data = { name, avatar }
+          console.log('[getPerson] resolved user', id, data)
           personCache.set(id, data)
           return data
         }
@@ -139,8 +144,24 @@ export async function GET(
                 content: comment.body || comment.content || comment.text || '',
                 author: {
                   id: authorId?.toString() || '0',
-                  name: authorData?.name || 'Unknown User',
-                  avatar: authorData?.avatar || 'U',
+                  name:
+                    authorData?.name ||
+                    `${authorData?.firstName || authorData?.['first-name'] || ''} ${
+                      authorData?.lastName || authorData?.['last-name'] || ''
+                    }`.trim() ||
+                    'Unknown User',
+                  avatar:
+                    authorData?.avatar ||
+                    `${
+                      authorData?.firstName?.[0] ||
+                      authorData?.['first-name']?.[0] ||
+                      ''
+                    }${
+                      authorData?.lastName?.[0] ||
+                      authorData?.['last-name']?.[0] ||
+                      ''
+                    }` ||
+                    'U',
                 },
                 timestamp: new Date(
                   comment.postedOn || comment.createdAt || comment.createdOn || Date.now()
