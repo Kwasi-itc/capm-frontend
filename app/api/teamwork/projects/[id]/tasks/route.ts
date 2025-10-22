@@ -148,7 +148,7 @@ export async function GET(
         tags,
         comments,
       }
-    })
+    }))
 
     return NextResponse.json({ tasks })
   } catch (error) {
