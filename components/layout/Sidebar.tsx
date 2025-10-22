@@ -61,7 +61,7 @@ export default function Sidebar() {
 
   return (
     <div className={cn(
-      "bg-sidebar transition-all duration-300 flex flex-col h-full flex-shrink-0",
+      "bg-sidebar transition-all duration-300 flex flex-col h-screen overflow-y-auto scrollbar-thin scrollbar-thumb-gray-600 scrollbar-track-gray-800 flex-shrink-0",
       collapsed ? "w-16" : "w-64"
     )}>
       {/* CAPM Logo/Brand */}
