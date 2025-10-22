@@ -25,6 +25,9 @@ export async function GET(
       page: '1',
       includeCompletedTasks: 'true',
       includeCompletedSubtasks: 'true',
+      // Ask Teamwork to embed related entities so each task comes
+      // with its comments, tags and users in a single response
+      include: 'comments,tags,users',
     })
 
     const tasksResponse = await fetch(`${tasksUrl}?${tasksParams}`, {
