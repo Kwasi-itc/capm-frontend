@@ -423,7 +423,7 @@ export default function ProjectDetailsPage() {
         <nav className="-mb-px flex space-x-8">
           {[
             { id: 'tasks', label: 'Tasks', icon: CheckSquare },
-            { id: 'documents', label: 'Documents', icon: FileText },
+            { id: 'documents', label: 'Project Context', icon: FileText },
           ].map((tab) => {
             const Icon = tab.icon
             return (
@@ -800,7 +800,7 @@ export default function ProjectDetailsPage() {
       {activeTab === 'documents' && (
         <div className="space-y-6">
           <div className="flex justify-between items-center">
-            <h2 className="text-xl font-semibold">Project Documents</h2>
+            <h2 className="text-xl font-semibold">Project Context</h2>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
