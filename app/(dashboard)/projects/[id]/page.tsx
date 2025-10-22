@@ -20,7 +20,6 @@ import {
   AlertCircle,
   Star,
   Download,
-  Plus,
   MessageSquare,
   Eye,
   Edit,
@@ -797,10 +796,6 @@ export default function ProjectDetailsPage() {
         <div className="space-y-6">
           <div className="flex justify-between items-center">
             <h2 className="text-xl font-semibold">Project Documents</h2>
-            <Button onClick={() => router.push('/workspace')}>
-              <Plus className="h-4 w-4 mr-2" />
-              Create Document
-            </Button>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
