@@ -65,7 +65,7 @@ export async function GET(
         if (personRes.ok) {
           const personJson = await personRes.json()
           const p = personJson.person || {}
-          const name = `${p.firstName || ''} ${p.lastName || ''}`.trim() || 'Unknown User'
+          const name = `${p['first-name'] || ''} ${p['last-name'] || ''}`.trim() || 'Unknown User'
           const avatar = (p.firstName?.[0] || '') + (p.lastName?.[0] || '') || 'U'
           const data = { name, avatar }
           personCache.set(id, data)
