@@ -169,6 +169,9 @@ export default function Sidebar() {
                 {/* Subnavigation: recent items */}
                 {!collapsed && item.href === '/projects' && recentProjects.length > 0 && (
                   <div className="mt-2 ml-10 space-y-1.5">
+                    <div className="text-xs uppercase tracking-wide text-gray-400 mb-1">
+                      Recent
+                    </div>
                     {recentProjects.slice(0,4).map((p: any) => (
                       <button
                         key={p.id}
@@ -183,6 +186,9 @@ export default function Sidebar() {
                 )}
                 {!collapsed && item.href === '/workspace' && recentPlans.length > 0 && (
                   <div className="mt-2 ml-10 space-y-1.5">
+                    <div className="text-xs uppercase tracking-wide text-gray-400 mb-1">
+                      Recent
+                    </div>
                     {recentPlans.map((p) => (
                       <button
                         key={p.id}
