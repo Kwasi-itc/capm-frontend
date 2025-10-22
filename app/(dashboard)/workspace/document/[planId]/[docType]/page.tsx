@@ -64,6 +64,8 @@ export default function DocumentViewPage() {
         return plan.documents.workBreakdown
       case 'tasks-list':
         return plan.documents.tasksList
+      case 'research':
+        return plan.documents.research
     }
   }
 
