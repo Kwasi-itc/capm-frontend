@@ -43,6 +43,8 @@ export default function DocumentViewPage() {
   const [showModificationInput, setShowModificationInput] = useState(false)
   const [copySuccess, setCopySuccess] = useState(false)
   const [isGenerating, setIsGenerating] = useState(false)
+  // editable document text shown in the in-page editor
+  const [editableContent, setEditableContent] = useState<string>('')
 
   const plan = plans.find(p => p.id === planId)
   
@@ -62,6 +64,13 @@ export default function DocumentViewPage() {
   }
 
   const document = getDocumentByType(docType)
+
+  // keep editableContent in sync with the current document
+  useEffect(() => {
+    if (document?.content) {
+      setEditableContent(document.content)
+    }
+  }, [document])
 
   const handleGenerate = async () => {
     setIsGenerating(true)
@@ -224,7 +233,7 @@ export default function DocumentViewPage() {
   }
 
   const copyToClipboard = () => {
-    navigator.clipboard.writeText(document.content)
+    navigator.clipboard.writeText(editableContent)
     setCopySuccess(true)
     setTimeout(() => setCopySuccess(false), 2000)
   }
@@ -232,9 +241,9 @@ export default function DocumentViewPage() {
   const downloadDocument = () => {
     // guard for SSR
     if (typeof window === 'undefined') return
-    if (!document.content) return
+    if (!editableContent) return
 
-    const blob = new Blob([document.content], { type: 'text/plain;charset=utf-8' })
+    const blob = new Blob([editableContent], { type: 'text/plain;charset=utf-8' })
     const url = URL.createObjectURL(blob)
 
     const link = window.document.createElement('a')
@@ -287,9 +296,11 @@ export default function DocumentViewPage() {
             <Card>
               <CardContent className="p-8">
                 <div className="prose prose-sm max-w-none">
-                  <pre className="whitespace-pre-wrap font-sans text-gray-700 leading-relaxed">
-                    {document.content}
-                  </pre>
+                  <textarea
+                    className="w-full h-[60vh] p-4 font-mono text-sm border rounded-md focus:ring-2 focus:ring-blue-500 focus:outline-none whitespace-pre"
+                    value={editableContent}
+                    onChange={(e) => setEditableContent(e.target.value)}
+                  />
                 </div>
               </CardContent>
             </Card>
