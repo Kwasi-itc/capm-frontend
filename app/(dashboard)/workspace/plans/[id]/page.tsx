@@ -7,9 +7,9 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { useProjectPlanStore } from '@/lib/stores/projectPlanStore'
 import { DOCUMENT_TEMPLATES, type DocumentType } from '@/types/project-plan'
-import { FileText, Code, List, CheckSquare, Lock, Sparkles, Rocket, Loader2, Check } from 'lucide-react'
+import { FileText, Code, List, CheckSquare, Book, Lock, Sparkles, Rocket, Loader2, Check } from 'lucide-react'
 
-const iconMap = { FileText, Code, List, CheckSquare }
+const iconMap = { FileText, Code, List, CheckSquare, Book }
 
 export default function PlanDetailsPage() {
   const params = useParams()
@@ -39,6 +39,8 @@ export default function PlanDetailsPage() {
         return plan.documents.workBreakdown
       case 'tasks-list':
         return plan.documents.tasksList
+      case 'research':
+        return plan.documents.research
     }
   }
 
