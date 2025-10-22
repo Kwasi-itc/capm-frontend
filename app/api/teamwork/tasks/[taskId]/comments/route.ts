@@ -40,7 +40,10 @@ export async function GET(
 
     const commentsData = await response.json()
     console.log(
-      `Fetched ${(commentsData.comments || []).length} comments for task ${task.id}`
+      'Comments API fetched',
+      (commentsData.comments || []).length,
+      'comments for task',
+      taskId
     )
 
     // Local person cache
