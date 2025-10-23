@@ -12,12 +12,17 @@ import { toast } from 'sonner'
 export default function PlansIndexPage() {
   const router = useRouter()
   const searchParams = useSearchParams()
-  const { plans, createPlan } = useProjectPlanStore()
+  const { plans, createPlan, fetchPlans } = useProjectPlanStore()
 
   const [showNewPlanModal, setShowNewPlanModal] = useState(false)
   const [newPlanName, setNewPlanName] = useState('')
   const [newPlanDescription, setNewPlanDescription] = useState('')
   const [supportingFiles, setSupportingFiles] = useState<any[]>([])
+
+  // Load plans from backend on first render
+  useEffect(() => {
+    fetchPlans({ limit: 20, offset: 0 })
+  }, [])
 
   useEffect(() => {
     const action = searchParams.get('action')

@@ -9,6 +9,11 @@ interface ProjectPlanState {
 
 interface ProjectPlanActions {
   createPlan: (params: { name: string; description: string; supportingFiles?: any[] }) => ProjectPlan
+  /**
+   * Load project plans from backend.
+   * Params match the public API: recent, limit, offset.
+   */
+  fetchPlans: (params?: { recent?: boolean; limit?: number; offset?: number }) => Promise<void>
   deletePlan: (planId: string) => void
   setActivePlan: (planId: string) => void
   addSupportingDocument: (planId: string, doc: any) => void
@@ -69,6 +74,105 @@ export const useProjectPlanStore = create<ProjectPlanStore>()(
         }))
 
         return newPlan
+      },
+
+      // Fetch plans from backend with pagination
+      fetchPlans: async ({ recent = false, limit = 20, offset = 0 } = {}) => {
+        try {
+          const params = new URLSearchParams()
+          if (recent) params.append('recent', 'true')
+          if (limit) params.append('limit', limit.toString())
+          if (offset) params.append('offset', offset.toString())
+
+          const res = await fetch(`/api/v1/project-plans?${params.toString()}`, {
+            credentials: 'include',
+          })
+
+          if (!res.ok) {
+            console.error('Failed to fetch project plans', await res.text())
+            return
+          }
+
+          const data = await res.json()
+
+          const mappedPlans: ProjectPlan[] = data.map((p: any) => {
+            // Helper to map doc fields coming from backend
+            const mapDoc = (
+              type: DocumentType,
+              generated: boolean,
+              approved: boolean,
+              content: string | null,
+            ): ProjectPlanDocument | null => {
+              if (!generated && !content) return null
+
+              const status: DocumentStatus = approved
+                ? 'approved'
+                : generated
+                ? 'under-review'
+                : 'not-started'
+
+              return {
+                id: `${p.id}-${type}`,
+                type,
+                title: `${type.replace(/-/g, ' ')} Document`,
+                content: content ?? '',
+                status,
+                createdAt: new Date(p.created_at),
+                version: 1,
+                changeLog: [
+                  {
+                    id: `${p.id}-${type}-import`,
+                    timestamp: new Date(p.created_at),
+                    action: 'imported',
+                    description: 'Imported from server',
+                  },
+                ],
+              }
+            }
+
+            return {
+              id: p.id,
+              name: p.name,
+              description: p.description ?? '',
+              supportingDocuments: (p.supporting_files ?? []).map((file: string) => ({
+                id: file,
+                name: file.split(/[\\/]/).pop() || file,
+                path: file,
+              })),
+              documents: {
+                research: mapDoc('research', p.research_generated, p.research_approved, p.research),
+                requirements: mapDoc(
+                  'requirements',
+                  p.requirements_generated,
+                  p.requirements_approved,
+                  p.requirements,
+                ),
+                technicalArchitecture: mapDoc(
+                  'technical-architecture',
+                  p.architecture_generated,
+                  p.architecture_approved,
+                  p.architecture,
+                ),
+                workBreakdown: mapDoc(
+                  'work-breakdown',
+                  p.work_breakdown_generated,
+                  p.work_breakdown_approved,
+                  p.work_breakdown,
+                ),
+                tasksList: null, // Not yet returned by backend
+              },
+              createdAt: new Date(p.created_at),
+              updatedAt: new Date(p.updated_at),
+            }
+          })
+
+          set(() => ({
+            plans: mappedPlans,
+            activePlanId: mappedPlans[0]?.id ?? null,
+          }))
+        } catch (err) {
+          console.error('Error fetching project plans', err)
+        }
       },
 
       addSupportingDocument: (planId: string, doc: any) => {
