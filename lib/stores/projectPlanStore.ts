@@ -93,7 +93,7 @@ export const useProjectPlanStore = create<ProjectPlanStore>()(
 
         console.log('[ProjectPlanStore] Creating project plan', { name, hasFiles: supportingFiles.length > 0 })
 
-        const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/project-plans`, {
+        const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/v1/project-plans`, {
           method: 'POST',
           body,
           headers,
@@ -175,11 +175,11 @@ export const useProjectPlanStore = create<ProjectPlanStore>()(
             recent,
             limit,
             offset,
-            url: `${process.env.NEXT_PUBLIC_API_URL}/project-plans?${params.toString()}`,
+            url: `${process.env.NEXT_PUBLIC_API_URL}/api/v1/project-plans?${params.toString()}`,
           })
 
           const res = await fetch(
-            `${process.env.NEXT_PUBLIC_API_URL}/project-plans?${params.toString()}`,
+            `${process.env.NEXT_PUBLIC_API_URL}/api/v1/project-plans?${params.toString()}`,
             {
               method: 'GET',
               headers: {
