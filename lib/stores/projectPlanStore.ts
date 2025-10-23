@@ -84,6 +84,10 @@ export const useProjectPlanStore = create<ProjectPlanStore>()(
           if (limit) params.append('limit', limit.toString())
           if (offset) params.append('offset', offset.toString())
 
+          // Retrieve saved access token (set at login)
+          const accessToken =
+            typeof window !== 'undefined' ? localStorage.getItem('accessToken') : null
+
           // Logging request details
           console.log('[ProjectPlanStore] Fetching project plans', {
             recent,
@@ -98,6 +102,7 @@ export const useProjectPlanStore = create<ProjectPlanStore>()(
               method: 'GET',
               headers: {
                 'Content-Type': 'application/json',
+                ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
               },
               credentials: 'include',
             },
