@@ -130,7 +130,7 @@ export const useProjectPlanStore = create<ProjectPlanStore>()(
                   {
                     id: `${p.id}-${type}-import`,
                     timestamp: new Date(p.created_at),
-                    action: 'imported',
+                    action: 'generated',
                     description: 'Imported from server',
                   },
                 ],
