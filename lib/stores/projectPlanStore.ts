@@ -8,7 +8,13 @@ interface ProjectPlanState {
 }
 
 interface ProjectPlanActions {
-  createPlan: (params: { name: string; description: string; supportingFiles?: any[] }) => ProjectPlan
+  /**
+   * Create a project plan in the backend then store it locally.
+   * Returns the created plan.
+   */
+  createPlan: (
+    params: { name: string; description: string; supportingFiles?: any[] },
+  ) => Promise<ProjectPlan>
   /**
    * Load project plans from backend.
    * Params match the public API: recent, limit, offset.
@@ -51,22 +57,79 @@ export const useProjectPlanStore = create<ProjectPlanStore>()(
       activePlanId: null,
 
       // Actions
-      createPlan: ({ name, description, supportingFiles = [] }) => {
-        const newPlan: ProjectPlan = {
-          id: Date.now().toString(),
-          name,
-          description,
-          supportingDocuments: supportingFiles,
+      // Create plan in backend (JSON or multipart) then persist in store
+      createPlan: async ({ name, description, supportingFiles = [] }) => {
+        // Resolve auth token
+        let accessToken: string | null = null
+        if (typeof window !== 'undefined') {
+          accessToken =
+            localStorage.getItem('accessToken') ??
+            (() => {
+              try {
+                const persisted = JSON.parse(localStorage.getItem('auth-storage') || '{}')
+                return persisted?.state?.accessToken || persisted?.state?.token || null
+              } catch {
+                return null
+              }
+            })()
+        }
+
+        // Decide payload type
+        let body: BodyInit
+        let headers: Record<string, string> = {}
+        if (supportingFiles.length > 0) {
+          const form = new FormData()
+          form.append('name', name)
+          form.append('description', description)
+          supportingFiles.forEach((f: any) => form.append('files[]', new File([f.content], f.name)))
+          body = form
+          // fetch will set multipart headers automatically
+        } else {
+          body = JSON.stringify({ name, description })
+          headers['Content-Type'] = 'application/json'
+        }
+
+        if (accessToken) headers['Authorization'] = `Bearer ${accessToken}`
+
+        console.log('[ProjectPlanStore] Creating project plan', { name, hasFiles: supportingFiles.length > 0 })
+
+        const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/v1/project-plans`, {
+          method: 'POST',
+          body,
+          headers,
+          credentials: 'include',
+        })
+
+        if (!res.ok) {
+          const msg = await res.text()
+          console.error('Failed to create project plan', msg)
+          throw new Error(msg)
+        }
+
+        const p = await res.json()
+
+        // Map response to internal model
+        const toPlan = (): ProjectPlan => ({
+          id: p.id,
+          name: p.name,
+          description: p.description ?? '',
+          supportingDocuments: (p.supporting_files ?? []).map((file: string) => ({
+            id: file,
+            name: file.split(/[\\/]/).pop() || file,
+            path: file,
+          })),
           documents: {
+            research: null,
             requirements: null,
             technicalArchitecture: null,
             workBreakdown: null,
             tasksList: null,
-            research: null,
           },
-          createdAt: new Date(),
-          updatedAt: new Date(),
-        }
+          createdAt: new Date(p.created_at ?? Date.now()),
+          updatedAt: new Date(p.updated_at ?? Date.now()),
+        })
+
+        const newPlan = toPlan()
 
         set((state) => ({
           plans: [...state.plans, newPlan],

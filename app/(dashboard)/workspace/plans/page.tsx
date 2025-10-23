@@ -63,13 +63,13 @@ export default function PlansIndexPage() {
     setSupportingFiles(supportingFiles.filter(f => f.id !== fileId))
   }
 
-  const handleCreatePlan = () => {
+  const handleCreatePlan = async () => {
     if (!newPlanName.trim()) {
       toast.error('Please enter a project name')
       return
     }
 
-    const newPlan = createPlan({
+    const newPlan = await createPlan({
       name: newPlanName,
       description: newPlanDescription,
       supportingFiles,
