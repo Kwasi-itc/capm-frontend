@@ -34,9 +34,6 @@ export default function PlansIndexPage() {
     } else if (plans.length === 0) {
       // If no plans exist, show create modal
       setShowNewPlanModal(true)
-    } else if (!showNewPlanModal) {
-      // If plans exist and no action and modal not showing, redirect to first plan
-      router.push(`/workspace/plans/${plans[0].id}`)
     }
   }, [plans, searchParams, router, showNewPlanModal])
 
@@ -200,16 +197,50 @@ export default function PlansIndexPage() {
         </div>
       )}
 
-      <div className="flex items-center justify-center h-[80vh]">
-        <div className="text-center">
-          <h2 className="text-2xl font-bold text-gray-900 mb-4">No Project Plans</h2>
-          <p className="text-gray-600 mb-6">Create your first project plan to get started</p>
-          <Button onClick={() => setShowNewPlanModal(true)}>
-            <Plus className="h-4 w-4 mr-2" />
-            Create Project Plan
-          </Button>
+      {plans.length === 0 ? (
+        <div className="flex items-center justify-center h-[80vh]">
+          <div className="text-center">
+            <h2 className="text-2xl font-bold text-gray-900 mb-4">No Project Plans</h2>
+            <p className="text-gray-600 mb-6">Create your first project plan to get started</p>
+            <Button onClick={() => setShowNewPlanModal(true)}>
+              <Plus className="h-4 w-4 mr-2" />
+              Create Project Plan
+            </Button>
+          </div>
         </div>
-      </div>
+      ) : (
+        <div>
+          <div className="flex items-center justify-between mb-6">
+            <h1 className="text-2xl font-bold">Project Plans</h1>
+            <Button onClick={() => setShowNewPlanModal(true)}>
+              <Plus className="h-4 w-4 mr-2" />
+              New Plan
+            </Button>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {plans.map((plan) => (
+              <Card
+                key={plan.id}
+                className="cursor-pointer hover:border-blue-500 transition"
+                onClick={() => router.push(`/workspace/plans/${plan.id}`)}
+              >
+                <CardHeader>
+                  <CardTitle>{plan.name}</CardTitle>
+                  {plan.description && (
+                    <CardDescription>{plan.description}</CardDescription>
+                  )}
+                </CardHeader>
+                <CardContent>
+                  <p className="text-xs text-gray-500">
+                    Last updated {new Date(plan.updatedAt).toLocaleDateString()}
+                  </p>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   )
 }
