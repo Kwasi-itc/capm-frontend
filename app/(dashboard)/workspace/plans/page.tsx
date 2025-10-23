@@ -22,7 +22,7 @@ export default function PlansIndexPage() {
   // Load plans from backend on first render
   useEffect(() => {
     fetchPlans({ limit: 20, offset: 0 })
-  }, [])
+  }, [fetchPlans])
 
   useEffect(() => {
     const action = searchParams.get('action')
