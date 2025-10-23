@@ -84,9 +84,16 @@ export const useProjectPlanStore = create<ProjectPlanStore>()(
           if (limit) params.append('limit', limit.toString())
           if (offset) params.append('offset', offset.toString())
 
-          const res = await fetch(`/api/v1/project-plans?${params.toString()}`, {
-            credentials: 'include',
-          })
+          const res = await fetch(
+            `${process.env.NEXT_PUBLIC_API_URL}/project-plans?${params.toString()}`,
+            {
+              method: 'GET',
+              headers: {
+                'Content-Type': 'application/json',
+              },
+              credentials: 'include',
+            },
+          )
 
           if (!res.ok) {
             console.error('Failed to fetch project plans', await res.text())
