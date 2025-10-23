@@ -85,8 +85,27 @@ export const useProjectPlanStore = create<ProjectPlanStore>()(
           if (offset) params.append('offset', offset.toString())
 
           // Retrieve saved access token (set at login)
-          const accessToken =
-            typeof window !== 'undefined' ? localStorage.getItem('accessToken') : null
+          let accessToken: string | null = null
+          if (typeof window !== 'undefined') {
+            // 1. Direct key (new workflow)
+            accessToken = localStorage.getItem('accessToken')
+
+            // 2. Persisted zustand auth store (fallback)
+            if (!accessToken) {
+              const persistedAuth = localStorage.getItem('auth-storage')
+              if (persistedAuth) {
+                try {
+                  const parsed = JSON.parse(persistedAuth)
+                  accessToken =
+                    parsed?.state?.accessToken ||
+                    parsed?.state?.token ||
+                    null
+                } catch {
+                  /* ignore parse errors */
+                }
+              }
+            }
+          }
 
           // Logging request details
           console.log('[ProjectPlanStore] Fetching project plans', {
