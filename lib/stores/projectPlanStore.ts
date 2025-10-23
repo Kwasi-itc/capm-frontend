@@ -84,6 +84,14 @@ export const useProjectPlanStore = create<ProjectPlanStore>()(
           if (limit) params.append('limit', limit.toString())
           if (offset) params.append('offset', offset.toString())
 
+          // Logging request details
+          console.log('[ProjectPlanStore] Fetching project plans', {
+            recent,
+            limit,
+            offset,
+            url: `${process.env.NEXT_PUBLIC_API_URL}/api/v1/project-plans?${params.toString()}`,
+          })
+
           const res = await fetch(
             `${process.env.NEXT_PUBLIC_API_URL}/api/v1/project-plans?${params.toString()}`,
             {
@@ -101,6 +109,13 @@ export const useProjectPlanStore = create<ProjectPlanStore>()(
           }
 
           const data = await res.json()
+
+          // Logging response size
+          console.log(
+            '[ProjectPlanStore] Received',
+            Array.isArray(data) ? data.length : 0,
+            'project plans from API',
+          )
 
           const mappedPlans: ProjectPlan[] = data.map((p: any) => {
             // Helper to map doc fields coming from backend
