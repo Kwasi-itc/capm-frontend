@@ -29,7 +29,7 @@ export default function Sidebar() {
   const pathname = usePathname()
   const router = useRouter()
   const { user, logout } = useAuthStore()
-  const { plans } = useProjectPlanStore()
+  const { plans, fetchPlans } = useProjectPlanStore()
 
   const [showJump, setShowJump] = useState(false)
   const [jumpOptions, setJumpOptions] = useState<JumpToOption[]>([])
@@ -142,7 +142,9 @@ export default function Sidebar() {
                           setShowJump(true)
                         }
                       } else {
-                        const opts: JumpToOption[] = plans.map(p => ({
+                        await fetchPlans()
+                        const refreshedPlans = useProjectPlanStore.getState().plans
+                        const opts: JumpToOption[] = refreshedPlans.map(p => ({
                           id: p.id,
                           title: p.name,
                           description: p.description,
