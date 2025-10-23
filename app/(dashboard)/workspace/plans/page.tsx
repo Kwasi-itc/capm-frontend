@@ -6,8 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { useProjectPlanStore } from '@/lib/stores/projectPlanStore'
-import { Plus, Upload, X, Search } from 'lucide-react'
-import JumpToModal from '@/components/ui/jump-to-modal'
+import { Plus, Upload, X } from 'lucide-react'
 import { toast } from 'sonner'
 
 export default function PlansIndexPage() {
@@ -19,7 +18,6 @@ export default function PlansIndexPage() {
   const [newPlanName, setNewPlanName] = useState('')
   const [newPlanDescription, setNewPlanDescription] = useState('')
   const [supportingFiles, setSupportingFiles] = useState<any[]>([])
-    const [showPlansSheet, setShowPlansSheet] = useState(false)
 
   // Load plans from backend on first render
   useEffect(() => {
@@ -215,13 +213,6 @@ export default function PlansIndexPage() {
           <div className="flex items-center justify-between mb-6">
             <h1 className="text-2xl font-bold">Project Plans</h1>
             <div className="flex items-center gap-2">
-              <Button
-                variant="outline"
-                onClick={() => setShowPlansSheet(true)}
-              >
-                <Search className="h-4 w-4 mr-2" />
-                Browse
-              </Button>
               <Button onClick={() => setShowNewPlanModal(true)}>
                 <Plus className="h-4 w-4 mr-2" />
                 New Plan
@@ -252,21 +243,6 @@ export default function PlansIndexPage() {
           </div>
         </div>
       )}
-      <JumpToModal
-        isOpen={showPlansSheet}
-        onClose={() => setShowPlansSheet(false)}
-        options={plans.map((plan) => ({
-          id: plan.id,
-          title: plan.name,
-          description: plan.description,
-          type: 'project',
-        }))}
-        onSelect={(option) => {
-          router.push(`/workspace/plans/${option.id}`)
-          setShowPlansSheet(false)
-        }}
-        mode="plans"
-      />
     </div>
   )
 }
