@@ -1,8 +1,6 @@
 'use client'
 
 import Link from 'next/link'
-import { Button } from '@/components/ui/button'
-import { MessageSquare } from 'lucide-react'
 
 export default function Header() {
   return (
@@ -19,13 +17,6 @@ export default function Header() {
           <span className="text-gray-900">List</span>
         </nav>
 
-        {/* Actions */}
-        <div className="flex items-center space-x-4">
-          <Button variant="outline" size="sm">
-            <MessageSquare className="h-4 w-4 mr-2" />
-            Send feedback
-          </Button>
-        </div>
       </div>
     </header>
   )
