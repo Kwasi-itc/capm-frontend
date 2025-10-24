@@ -546,7 +546,15 @@ export const useProjectPlanStore = create<ProjectPlanStore>()(
         }
 
         const data = await res.json()
-        const content: string = alreadyGenerated ? data.content : data.research
+
+        // API responses differ between POST (full plan with `research` field)
+        // and GET (object with `content` field).  Pick whichever exists.
+        const content: string =
+          typeof data.content === 'string'
+            ? data.content
+            : typeof data.research === 'string'
+            ? data.research
+            : ''
 
         // Persist the retrieved document in the zustand store
         set((state) => ({
