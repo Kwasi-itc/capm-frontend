@@ -81,6 +81,11 @@ export const useAuthStore = create<AuthStore>()(
             isLoading: false,
             error: null,
           })
+
+          // Redirect the user to Workspace Plans after successful login
+          if (typeof window !== 'undefined') {
+            window.location.assign('/workspace/plans')
+          }
         } catch (error) {
           set({
             error: error instanceof Error ? error.message : 'Login failed',
