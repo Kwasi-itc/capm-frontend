@@ -30,6 +30,16 @@ interface ProjectPlanActions {
   regenerateDocument: (planId: string, type: DocumentType) => void
   getActivePlan: () => ProjectPlan | null
   canGenerateDocument: (planId: string, type: DocumentType) => boolean
+  /**
+   * Fetch or generate a research document for the given plan and
+   * return the markdown/plain-text content.
+   *
+   * – If the research artefact hasn’t been generated yet, a POST request is
+   *   issued to /generate/research.
+   * – Otherwise, a GET request is issued to /artefact/research to fetch the
+   *   previously generated (and possibly approved) content.
+   */
+  fetchResearchDocument: (planId: string) => Promise<string>
 }
 
 type ProjectPlanStore = ProjectPlanState & ProjectPlanActions
@@ -488,6 +498,97 @@ export const useProjectPlanStore = create<ProjectPlanStore>()(
         }
 
         return false
+      },
+
+      // Fetch (or generate) research document from backend and persist to store
+      fetchResearchDocument: async (planId: string): Promise<string> => {
+        const { plans } = get()
+        const plan = plans.find(p => p.id === planId)
+        if (!plan) {
+          throw new Error('Project plan not found')
+        }
+
+        const alreadyGenerated = !!plan.documents.research
+
+        // Resolve access token (same logic used elsewhere in this store)
+        let accessToken: string | null = null
+        if (typeof window !== 'undefined') {
+          accessToken =
+            localStorage.getItem('accessToken') ??
+            (() => {
+              try {
+                const persisted = JSON.parse(localStorage.getItem('auth-storage') || '{}')
+                return persisted?.state?.accessToken || persisted?.state?.token || null
+              } catch {
+                return null
+              }
+            })()
+        }
+
+        const baseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'
+        const endpoint = alreadyGenerated
+          ? `${baseUrl}/api/v1/project-plans/${planId}/artefact/research`
+          : `${baseUrl}/api/v1/project-plans/${planId}/generate/research`
+
+        const res = await fetch(endpoint, {
+          method: alreadyGenerated ? 'GET' : 'POST',
+          headers: {
+            ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+            'Content-Type': 'application/json',
+          },
+          credentials: 'include',
+        })
+
+        if (!res.ok) {
+          const msg = await res.text()
+          console.error('[ProjectPlanStore] Failed to fetch/generate research document', msg)
+          throw new Error(msg || 'Failed to fetch research document')
+        }
+
+        const data = await res.json()
+        const content: string = alreadyGenerated ? data.content : data.research
+
+        // Persist the retrieved document in the zustand store
+        set((state) => ({
+          plans: state.plans.map(p => {
+            if (p.id !== planId) return p
+
+            const prevDoc = p.documents.research
+            const version = prevDoc ? prevDoc.version + (alreadyGenerated ? 0 : 1) : 1
+
+            const newDoc: ProjectPlanDocument = {
+              id: `${planId}-research`,
+              type: 'research',
+              title: 'Research Document',
+              content,
+              status: alreadyGenerated ? (prevDoc?.status || 'under-review') : 'under-review',
+              createdAt: prevDoc?.createdAt || new Date(),
+              version,
+              changeLog: [
+                ...(prevDoc?.changeLog || []),
+                {
+                  id: Date.now().toString(),
+                  timestamp: new Date(),
+                  action: alreadyGenerated ? 'fetched' : 'generated',
+                  description: alreadyGenerated
+                    ? 'Fetched existing research document'
+                    : 'Research document generated',
+                },
+              ],
+            }
+
+            return {
+              ...p,
+              documents: {
+                ...p.documents,
+                research: newDoc,
+              },
+              updatedAt: new Date(),
+            }
+          }),
+        }))
+
+        return content
       },
     }),
     {
