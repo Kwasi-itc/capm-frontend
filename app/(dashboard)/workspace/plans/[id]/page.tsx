@@ -15,9 +15,8 @@ export default function PlanDetailsPage() {
   const params = useParams()
   const router = useRouter()
   const planId = params.id as string
-  const { plans, deletePlan, fetchResearchDocument } = useProjectPlanStore()
+  const { plans, deletePlan } = useProjectPlanStore()
   const [isCreating, setIsCreating] = useState(false)
-  const [researchLoading, setResearchLoading] = useState(false)
 
   const plan = useMemo(() => plans.find(p => p.id === planId) || null, [plans, planId])
 
@@ -48,24 +47,8 @@ export default function PlanDetailsPage() {
   const getStatus = (type: DocumentType) => getDocumentByType(type)?.status || 'not-started'
 
   // Handle click on a document card
-  const handleCardClick = async (type: DocumentType) => {
-    if (type !== 'research') {
-      router.push(`/workspace/document/${plan.id}/${type}`)
-      return
-    }
-
-    if (researchLoading) return
-    setResearchLoading(true)
-
-    try {
-      await fetchResearchDocument(plan.id)
-      router.push(`/workspace/document/${plan.id}/${type}`)
-    } catch (err) {
-      console.error(err)
-      alert('Failed to generate or fetch the Research document. Please try again.')
-    } finally {
-      setResearchLoading(false)
-    }
+  const handleCardClick = (type: DocumentType) => {
+    router.push(`/workspace/document/${plan.id}/${type}`)
   }
 
   // Check if all 3 required documents are approved
@@ -134,7 +117,7 @@ export default function PlanDetailsPage() {
               <Card
                 key={t.type}
                 className="cursor-pointer hover:shadow-md transition-shadow"
-                onClick={() => handleCardClick(t.type)}
+                onClick={() => router.push(`/workspace/document/${plan.id}/${t.type}`)}
               >
                 <CardHeader>
                   <div className="flex items-start space-x-3">
