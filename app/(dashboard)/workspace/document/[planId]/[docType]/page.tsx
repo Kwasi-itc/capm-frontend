@@ -80,6 +80,19 @@ export default function DocumentViewPage() {
 
   const handleGenerate = async () => {
     setIsGenerating(true)
+
+    // Special handling for Research document – generate or fetch through store
+    if (docType === 'research') {
+      try {
+        await fetchResearchDocument(planId)
+      } catch (error) {
+        console.error('Error generating/fetching research document:', error)
+        alert('Failed to generate or fetch Research document. Please try again.')
+      } finally {
+        setIsGenerating(false)
+      }
+      return
+    }
     try {
       const response = await fetch('/api/ai/generate-document', {
         method: 'POST',
