@@ -81,35 +81,38 @@ export default function DocumentViewPage() {
   const handleGenerate = async () => {
     setIsGenerating(true)
 
-    // Special handling for Research document – generate or fetch through store
-    if (docType === 'research') {
-      try {
-        await fetchResearchDocument(planId)
-      } catch (error) {
-        console.error('Error generating/fetching research document:', error)
-        alert('Failed to generate or fetch Research document. Please try again.')
-      } finally {
-        setIsGenerating(false)
-      }
-      return
-    }
     try {
-      const response = await fetch('/api/ai/generate-document', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          type: docType,
-          description: plan?.description || '',
-        }),
-      })
-
-      if (!response.ok) throw new Error('Failed to generate document')
-
-      const data = await response.json()
-      generateDocument(planId, docType, data.content)
+      switch (docType) {
+        case 'research':
+          await fetchResearchDocument(planId)
+          break
+        case 'technical-architecture':
+          await fetchTechnicalArchitectureDocument(planId)
+          break
+        case 'requirements':
+          await fetchRequirementsDocument(planId)
+          break
+        case 'work-breakdown':
+          await fetchWorkBreakdownDocument(planId)
+          break
+        default: {
+          // Fallback to legacy AI generation endpoint for other types
+          const response = await fetch('/api/ai/generate-document', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              type: docType,
+              description: plan?.description || '',
+            }),
+          })
+          if (!response.ok) throw new Error('Failed to generate document')
+          const data = await response.json()
+          generateDocument(planId, docType, data.content)
+        }
+      }
     } catch (error) {
-      console.error('Error generating document:', error)
-      alert('Failed to generate document. Please try again.')
+      console.error('Error generating/fetching document:', error)
+      alert('Failed to generate or fetch document. Please try again.')
     } finally {
       setIsGenerating(false)
     }
