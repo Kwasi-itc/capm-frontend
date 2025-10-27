@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query'
 import { useParams, useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -36,7 +36,7 @@ const formatDocType = (slug: string) =>
     .replace(/-/g, ' ')
     .replace(/\b\w/g, (c) => c.toUpperCase())
 
-export default function DocumentViewPage() {
+function InnerDocumentViewPage() {
   const params = useParams()
   const router = useRouter()
   const planId = params.planId as string
@@ -468,3 +468,16 @@ export default function DocumentViewPage() {
   )
 }
 
+/* -------------------------------------------------------------------------- */
+/* Query Client wrapper so React-Query hooks have context                      */
+/* -------------------------------------------------------------------------- */
+
+export default function DocumentViewPage() {
+  const [queryClient] = useState(() => new QueryClient())
+
+  return (
+    <QueryClientProvider client={queryClient}>
+      <InnerDocumentViewPage />
+    </QueryClientProvider>
+  )
+}
