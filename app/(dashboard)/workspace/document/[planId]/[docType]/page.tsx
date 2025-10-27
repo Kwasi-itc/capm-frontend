@@ -235,11 +235,46 @@ function InnerDocumentViewPage() {
     )
   }
 
-  const handleApprove = () => {
-    updateDocumentStatus(planId, docType, 'approved')
-    setTimeout(() => {
+  const handleApprove = async () => {
+    // Resolve access token (same logic used in the store)
+    let accessToken: string | null = null
+    if (typeof window !== 'undefined') {
+      accessToken =
+        localStorage.getItem('accessToken') ??
+        (() => {
+          try {
+            const persisted = JSON.parse(localStorage.getItem('auth-storage') || '{}')
+            return persisted?.state?.accessToken || persisted?.state?.token || null
+          } catch {
+            return null
+          }
+        })()
+    }
+
+    try {
+      const res = await fetch(
+        `${process.env.NEXT_PUBLIC_API_URL}/project-plans/${planId}/approve/${docType}`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+          },
+          credentials: 'include',
+        },
+      )
+
+      if (!res.ok) throw new Error(await res.text())
+
+      // Update local state to reflect approval
+      updateDocumentStatus(planId, docType, 'approved')
+
+      // Navigate back to the plan overview
       router.push(`/workspace/plans/${planId}`)
-    }, 1000)
+    } catch (error) {
+      console.error('Failed to approve document', error)
+      alert('Failed to approve document. Please try again.')
+    }
   }
 
   const handleRequestModification = () => {
