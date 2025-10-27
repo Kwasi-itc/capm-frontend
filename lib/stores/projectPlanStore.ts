@@ -39,6 +39,9 @@ interface ProjectPlanActions {
    *   previously generated (and possibly approved) content.
    */
   fetchResearchDocument: (planId: string) => Promise<string>
+  fetchTechnicalArchitectureDocument: (planId: string) => Promise<string>
+  fetchRequirementsDocument: (planId: string) => Promise<string>
+  fetchWorkBreakdownDocument: (planId: string) => Promise<string>
 }
 
 type ProjectPlanStore = ProjectPlanState & ProjectPlanActions
@@ -591,6 +594,264 @@ export const useProjectPlanStore = create<ProjectPlanStore>()(
               documents: {
                 ...p.documents,
                 research: newDoc,
+              },
+              updatedAt: new Date(),
+            }
+          }),
+        }))
+
+        return content
+      },
+
+      // Fetch technical architecture document from backend and persist to store
+      fetchTechnicalArchitectureDocument: async (planId: string): Promise<string> => {
+        const { plans } = get()
+        const plan = plans.find(p => p.id === planId)
+        if (!plan) throw new Error('Project plan not found')
+
+        const alreadyGenerated = !!plan.documents.technicalArchitecture
+
+        // Resolve access token
+        let accessToken: string | null = null
+        if (typeof window !== 'undefined') {
+          accessToken =
+            localStorage.getItem('accessToken') ??
+            (() => {
+              try {
+                const persisted = JSON.parse(localStorage.getItem('auth-storage') || '{}')
+                return persisted?.state?.accessToken || persisted?.state?.token || null
+              } catch {
+                return null
+              }
+            })()
+        }
+
+        const baseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'
+        const endpoint = `${baseUrl}/project-plans/${planId}/artefact/architecture`
+
+        const res = await fetch(endpoint, {
+          method: 'GET',
+          headers: {
+            ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+            'Content-Type': 'application/json',
+          },
+          credentials: 'include',
+        })
+
+        if (!res.ok) throw new Error(await res.text())
+
+        const data = await res.json()
+        const content: string = data.content ?? data.artefact ?? ''
+        const status: DocumentStatus = data.approved
+          ? 'approved'
+          : data.generated
+          ? 'under-review'
+          : 'not-started'
+
+        set((state) => ({
+          plans: state.plans.map(p => {
+            if (p.id !== planId) return p
+            const prevDoc = p.documents.technicalArchitecture
+            const version = prevDoc ? prevDoc.version : 1
+
+            const newDoc: ProjectPlanDocument = {
+              id: `${planId}-technical-architecture`,
+              type: 'technical-architecture',
+              title: 'Technical Architecture Document',
+              content,
+              status,
+              createdAt: prevDoc?.createdAt || new Date(),
+              version,
+              changeLog: [
+                ...(prevDoc?.changeLog || []),
+                {
+                  id: Date.now().toString(),
+                  timestamp: new Date(),
+                  action: alreadyGenerated ? 'fetched' : 'generated',
+                  description: alreadyGenerated
+                    ? 'Fetched existing technical architecture document'
+                    : 'Technical architecture document generated',
+                },
+              ],
+            }
+
+            return {
+              ...p,
+              documents: {
+                ...p.documents,
+                technicalArchitecture: newDoc,
+              },
+              updatedAt: new Date(),
+            }
+          }),
+        }))
+
+        return content
+      },
+
+      // Fetch requirements document from backend and persist to store
+      fetchRequirementsDocument: async (planId: string): Promise<string> => {
+        const { plans } = get()
+        const plan = plans.find(p => p.id === planId)
+        if (!plan) throw new Error('Project plan not found')
+
+        const alreadyGenerated = !!plan.documents.requirements
+
+        // Resolve access token
+        let accessToken: string | null = null
+        if (typeof window !== 'undefined') {
+          accessToken =
+            localStorage.getItem('accessToken') ??
+            (() => {
+              try {
+                const persisted = JSON.parse(localStorage.getItem('auth-storage') || '{}')
+                return persisted?.state?.accessToken || persisted?.state?.token || null
+              } catch {
+                return null
+              }
+            })()
+        }
+
+        const baseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'
+        const endpoint = `${baseUrl}/project-plans/${planId}/artefact/requirements`
+
+        const res = await fetch(endpoint, {
+          method: 'GET',
+          headers: {
+            ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+            'Content-Type': 'application/json',
+          },
+          credentials: 'include',
+        })
+
+        if (!res.ok) throw new Error(await res.text())
+
+        const data = await res.json()
+        const content: string = data.content ?? data.artefact ?? ''
+        const status: DocumentStatus = data.approved
+          ? 'approved'
+          : data.generated
+          ? 'under-review'
+          : 'not-started'
+
+        set((state) => ({
+          plans: state.plans.map(p => {
+            if (p.id !== planId) return p
+            const prevDoc = p.documents.requirements
+            const version = prevDoc ? prevDoc.version : 1
+
+            const newDoc: ProjectPlanDocument = {
+              id: `${planId}-requirements`,
+              type: 'requirements',
+              title: 'Requirements Document',
+              content,
+              status,
+              createdAt: prevDoc?.createdAt || new Date(),
+              version,
+              changeLog: [
+                ...(prevDoc?.changeLog || []),
+                {
+                  id: Date.now().toString(),
+                  timestamp: new Date(),
+                  action: alreadyGenerated ? 'fetched' : 'generated',
+                  description: alreadyGenerated
+                    ? 'Fetched existing requirements document'
+                    : 'Requirements document generated',
+                },
+              ],
+            }
+
+            return {
+              ...p,
+              documents: {
+                ...p.documents,
+                requirements: newDoc,
+              },
+              updatedAt: new Date(),
+            }
+          }),
+        }))
+
+        return content
+      },
+
+      // Fetch work breakdown document from backend and persist to store
+      fetchWorkBreakdownDocument: async (planId: string): Promise<string> => {
+        const { plans } = get()
+        const plan = plans.find(p => p.id === planId)
+        if (!plan) throw new Error('Project plan not found')
+
+        const alreadyGenerated = !!plan.documents.workBreakdown
+
+        // Resolve access token
+        let accessToken: string | null = null
+        if (typeof window !== 'undefined') {
+          accessToken =
+            localStorage.getItem('accessToken') ??
+            (() => {
+              try {
+                const persisted = JSON.parse(localStorage.getItem('auth-storage') || '{}')
+                return persisted?.state?.accessToken || persisted?.state?.token || null
+              } catch {
+                return null
+              }
+            })()
+        }
+
+        const baseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'
+        const endpoint = `${baseUrl}/project-plans/${planId}/artefact/work-breakdown`
+
+        const res = await fetch(endpoint, {
+          method: 'GET',
+          headers: {
+            ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+            'Content-Type': 'application/json',
+          },
+          credentials: 'include',
+        })
+
+        if (!res.ok) throw new Error(await res.text())
+
+        const data = await res.json()
+        const content: string = data.content ?? data.artefact ?? ''
+        const status: DocumentStatus = data.approved
+          ? 'approved'
+          : data.generated
+          ? 'under-review'
+          : 'not-started'
+
+        set((state) => ({
+          plans: state.plans.map(p => {
+            if (p.id !== planId) return p
+            const prevDoc = p.documents.workBreakdown
+            const version = prevDoc ? prevDoc.version : 1
+
+            const newDoc: ProjectPlanDocument = {
+              id: `${planId}-work-breakdown`,
+              type: 'work-breakdown',
+              title: 'Work Breakdown Document',
+              content,
+              status,
+              createdAt: prevDoc?.createdAt || new Date(),
+              version,
+              changeLog: [
+                ...(prevDoc?.changeLog || []),
+                {
+                  id: Date.now().toString(),
+                  timestamp: new Date(),
+                  action: alreadyGenerated ? 'fetched' : 'generated',
+                  description: alreadyGenerated
+                    ? 'Fetched existing work breakdown document'
+                    : 'Work breakdown document generated',
+                },
+              ],
+            }
+
+            return {
+              ...p,
+              documents: {
+                ...p.documents,
+                workBreakdown: newDoc,
               },
               updatedAt: new Date(),
             }
