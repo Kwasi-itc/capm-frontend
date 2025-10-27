@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect } from 'react'
+import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -9,7 +10,7 @@ import { useProjectPlanStore } from '@/lib/stores/projectPlanStore'
 import { Plus, Upload, X } from 'lucide-react'
 import { toast } from 'sonner'
 
-export default function PlansIndexPage() {
+function InnerPlansIndexPage() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const { plans, createPlan, fetchPlans } = useProjectPlanStore()
@@ -19,10 +20,15 @@ export default function PlansIndexPage() {
   const [newPlanDescription, setNewPlanDescription] = useState('')
   const [supportingFiles, setSupportingFiles] = useState<any[]>([])
 
-  // Load plans from backend on first render
-  useEffect(() => {
-    fetchPlans({ limit: 20, offset: 0 })
-  }, [fetchPlans])
+  // Keep project plans fresh with React-Query
+  useQuery({
+    queryKey: ['project-plans'],
+    queryFn: async () => {
+      await fetchPlans({ limit: 20, offset: 0 })
+    },
+    refetchOnWindowFocus: true,
+    staleTime: 5 * 60 * 1000,
+  })
 
   useEffect(() => {
     const action = searchParams.get('action')
@@ -247,3 +253,16 @@ export default function PlansIndexPage() {
   )
 }
 
+/* -------------------------------------------------------------------------- */
+/* Query Client wrapper so React-Query hooks have context                      */
+/* -------------------------------------------------------------------------- */
+
+export default function PlansIndexPage() {
+  const [queryClient] = useState(() => new QueryClient())
+
+  return (
+    <QueryClientProvider client={queryClient}>
+      <InnerPlansIndexPage />
+    </QueryClientProvider>
+  )
+}

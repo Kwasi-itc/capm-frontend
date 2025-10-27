@@ -1,6 +1,7 @@
 'use client'
 
 import { useMemo, useState } from 'react'
+import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query'
 import { useParams, useRouter } from 'next/navigation'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
@@ -11,11 +12,21 @@ import { FileText, Code, List, CheckSquare, Book, Lock, Sparkles, Rocket, Loader
 
 const iconMap = { FileText, Code, List, CheckSquare, Book }
 
-export default function PlanDetailsPage() {
+function InnerPlanDetailsPage() {
   const params = useParams()
   const router = useRouter()
   const planId = params.id as string
-  const { plans, deletePlan } = useProjectPlanStore()
+  const { plans, deletePlan, fetchPlans } = useProjectPlanStore()
+
+  // Keep project plans fresh with React-Query
+  useQuery({
+    queryKey: ['project-plans'],
+    queryFn: async () => {
+      await fetchPlans()
+    },
+    refetchOnWindowFocus: true,
+    staleTime: 5 * 60 * 1000,
+  })
   const [isCreating, setIsCreating] = useState(false)
 
   const plan = useMemo(() => plans.find(p => p.id === planId) || null, [plans, planId])
@@ -209,3 +220,16 @@ export default function PlanDetailsPage() {
 }
 
 
+/* -------------------------------------------------------------------------- */
+/* Query Client wrapper so React-Query hooks have context                      */
+/* -------------------------------------------------------------------------- */
+
+export default function PlanDetailsPage() {
+  const [queryClient] = useState(() => new QueryClient())
+
+  return (
+    <QueryClientProvider client={queryClient}>
+      <InnerPlanDetailsPage />
+    </QueryClientProvider>
+  )
+}
