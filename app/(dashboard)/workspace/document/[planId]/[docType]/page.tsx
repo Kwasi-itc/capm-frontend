@@ -41,7 +41,7 @@ export default function DocumentViewPage() {
   const planId = params.planId as string
   const docType = params.docType as DocumentType
 
-  const { plans, updateDocumentStatus, addModificationRequest, generateDocument, canGenerateDocument, fetchResearchDocument } = useProjectPlanStore()
+  const { plans, updateDocumentStatus, addModificationRequest, generateDocument, canGenerateDocument, fetchResearchDocument, fetchTechnicalArchitectureDocument, fetchRequirementsDocument, fetchWorkBreakdownDocument } = useProjectPlanStore()
   const [modificationRequest, setModificationRequest] = useState('')
   const [showModificationInput, setShowModificationInput] = useState(false)
   const [copySuccess, setCopySuccess] = useState(false)
