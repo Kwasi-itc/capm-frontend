@@ -42,7 +42,7 @@ export default function DocumentViewPage() {
   const planId = params.planId as string
   const docType = params.docType as DocumentType
 
-  const { plans, updateDocumentStatus, addModificationRequest, generateDocument, canGenerateDocument, fetchResearchDocument, fetchTechnicalArchitectureDocument, fetchRequirementsDocument, fetchWorkBreakdownDocument, refreshPlansIfStale } = useProjectPlanStore()
+  const { plans, updateDocumentStatus, addModificationRequest, generateDocument, canGenerateDocument, fetchResearchDocument, fetchTechnicalArchitectureDocument, fetchRequirementsDocument, fetchWorkBreakdownDocument, fetchPlans } = useProjectPlanStore()
   const [modificationRequest, setModificationRequest] = useState('')
   const [showModificationInput, setShowModificationInput] = useState(false)
   const [copySuccess, setCopySuccess] = useState(false)
@@ -55,7 +55,7 @@ export default function DocumentViewPage() {
   useQuery({
     queryKey: ['project-plans'],
     queryFn: async () => {
-      await refreshPlansIfStale(0)        // force immediate check
+      await fetchPlans()
     },
     refetchOnWindowFocus: true,
     staleTime: 5 * 60 * 1000,            // 5 minutes cache
