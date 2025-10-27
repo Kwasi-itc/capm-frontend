@@ -1,5 +1,4 @@
 import { create } from 'zustand'
-import { persist } from 'zustand/middleware'
 import type { ProjectPlan, ProjectPlanDocument, DocumentType, DocumentStatus } from '@/types/project-plan'
 
 interface ProjectPlanState {
@@ -60,8 +59,7 @@ const mapDocumentTypeToKey = (type: DocumentType): keyof ProjectPlan['documents'
 }
 
 export const useProjectPlanStore = create<ProjectPlanStore>()(
-  persist(
-    (set, get) => ({
+  (set, get) => ({
       // Initial state
       plans: [],
       activePlanId: null,
@@ -606,5 +604,4 @@ export const useProjectPlanStore = create<ProjectPlanStore>()(
         activePlanId: state.activePlanId,
       }),
     }
-  )
 )
