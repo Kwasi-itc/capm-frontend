@@ -596,12 +596,5 @@ export const useProjectPlanStore = create<ProjectPlanStore>()(
 
         return content
       },
-    }),
-    {
-      name: 'project-plan-storage',
-      partialize: (state) => ({
-        plans: state.plans,
-        activePlanId: state.activePlanId,
-      }),
-    }
+    })
 )
