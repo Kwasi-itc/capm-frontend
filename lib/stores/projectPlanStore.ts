@@ -524,7 +524,7 @@ export const useProjectPlanStore = create<ProjectPlanStore>()(
         }
 
         const baseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'
-        const endpoint = `${baseUrl}/api/v1/project-plans/${planId}/artefact/research`
+        const endpoint = `${baseUrl}/project-plans/${planId}/artefact/research`
 
         const res = await fetch(endpoint, {
           method: 'GET',
