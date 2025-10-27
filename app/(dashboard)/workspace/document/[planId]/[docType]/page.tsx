@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { useParams, useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -50,11 +51,15 @@ export default function DocumentViewPage() {
   // editable document text shown in the in-page editor
   const [editableContent, setEditableContent] = useState<string>('')
 
-  // Ensure plans are fresh on page load / tab focus
-  useEffect(() => {
-    refreshPlansIfStale().catch(console.error)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  // Keep project plans fresh with React Query
+  useQuery({
+    queryKey: ['project-plans'],
+    queryFn: async () => {
+      await refreshPlansIfStale(0)        // force immediate check
+    },
+    refetchOnWindowFocus: true,
+    staleTime: 5 * 60 * 1000,            // 5 minutes cache
+  })
 
   const plan = plans.find(p => p.id === planId)
   
