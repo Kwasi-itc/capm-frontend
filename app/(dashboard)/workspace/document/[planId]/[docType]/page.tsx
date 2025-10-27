@@ -95,20 +95,9 @@ export default function DocumentViewPage() {
         case 'work-breakdown':
           await fetchWorkBreakdownDocument(planId)
           break
-        default: {
-          // Fallback to legacy AI generation endpoint for other types
-          const response = await fetch('/api/ai/generate-document', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              type: docType,
-              description: plan?.description || '',
-            }),
-          })
-          if (!response.ok) throw new Error('Failed to generate document')
-          const data = await response.json()
-          generateDocument(planId, docType, data.content)
-        }
+        default:
+          console.warn(`No fetch method implemented for document type: ${docType}`)
+          break
       }
     } catch (error) {
       console.error('Error generating/fetching document:', error)
