@@ -524,12 +524,10 @@ export const useProjectPlanStore = create<ProjectPlanStore>()(
         }
 
         const baseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'
-        const endpoint = alreadyGenerated
-          ? `${baseUrl}/api/v1/project-plans/${planId}/artefact/research`
-          : `${baseUrl}/api/v1/project-plans/${planId}/generate/research`
+        const endpoint = `${baseUrl}/api/v1/project-plans/${planId}/artefact/research`
 
         const res = await fetch(endpoint, {
-          method: alreadyGenerated ? 'GET' : 'POST',
+          method: 'GET',
           headers: {
             ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
             'Content-Type': 'application/json',
@@ -545,14 +543,19 @@ export const useProjectPlanStore = create<ProjectPlanStore>()(
 
         const data = await res.json()
 
-        // API responses differ between POST (full plan with `research` field)
-        // and GET (object with `content` field).  Pick whichever exists.
+        // Response shape: { artefact, content, generated, approved, changelog }
         const content: string =
-          typeof data.content === 'string'
+          typeof data.content === 'string' && data.content
             ? data.content
-            : typeof data.research === 'string'
-            ? data.research
+            : typeof data.artefact === 'string'
+            ? data.artefact
             : ''
+        
+        const status: DocumentStatus = data.approved
+          ? 'approved'
+          : data.generated
+          ? 'under-review'
+          : 'not-started'
 
         // Persist the retrieved document in the zustand store
         set((state) => ({
@@ -560,14 +563,14 @@ export const useProjectPlanStore = create<ProjectPlanStore>()(
             if (p.id !== planId) return p
 
             const prevDoc = p.documents.research
-            const version = prevDoc ? prevDoc.version + (alreadyGenerated ? 0 : 1) : 1
+            const version = prevDoc ? prevDoc.version : 1
 
             const newDoc: ProjectPlanDocument = {
               id: `${planId}-research`,
               type: 'research',
               title: 'Research Document',
               content,
-              status: alreadyGenerated ? (prevDoc?.status || 'under-review') : 'under-review',
+              status,
               createdAt: prevDoc?.createdAt || new Date(),
               version,
               changeLog: [
