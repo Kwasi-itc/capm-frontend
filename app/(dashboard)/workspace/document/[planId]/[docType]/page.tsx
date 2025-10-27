@@ -41,7 +41,7 @@ export default function DocumentViewPage() {
   const planId = params.planId as string
   const docType = params.docType as DocumentType
 
-  const { plans, updateDocumentStatus, addModificationRequest, generateDocument, canGenerateDocument, fetchResearchDocument, fetchTechnicalArchitectureDocument, fetchRequirementsDocument, fetchWorkBreakdownDocument } = useProjectPlanStore()
+  const { plans, updateDocumentStatus, addModificationRequest, generateDocument, canGenerateDocument, fetchResearchDocument, fetchTechnicalArchitectureDocument, fetchRequirementsDocument, fetchWorkBreakdownDocument, refreshPlansIfStale } = useProjectPlanStore()
   const [modificationRequest, setModificationRequest] = useState('')
   const [showModificationInput, setShowModificationInput] = useState(false)
   const [copySuccess, setCopySuccess] = useState(false)
@@ -49,6 +49,12 @@ export default function DocumentViewPage() {
   const [isEditing, setIsEditing] = useState(false)
   // editable document text shown in the in-page editor
   const [editableContent, setEditableContent] = useState<string>('')
+
+  // Ensure plans are fresh on page load / tab focus
+  useEffect(() => {
+    refreshPlansIfStale().catch(console.error)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   const plan = plans.find(p => p.id === planId)
   

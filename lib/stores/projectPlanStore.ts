@@ -4,6 +4,11 @@ import type { ProjectPlan, ProjectPlanDocument, DocumentType, DocumentStatus } f
 interface ProjectPlanState {
   plans: ProjectPlan[]
   activePlanId: string | null
+  /**
+   * Epoch ms of the last successful fetchPlans call.
+   * Used to determine if cached plans are stale.
+   */
+  lastFetched: number | null
 }
 
 interface ProjectPlanActions {
@@ -42,6 +47,12 @@ interface ProjectPlanActions {
   fetchTechnicalArchitectureDocument: (planId: string) => Promise<string>
   fetchRequirementsDocument: (planId: string) => Promise<string>
   fetchWorkBreakdownDocument: (planId: string) => Promise<string>
+  /**
+   * If cached plans are older than `ttl` (ms) or not fetched yet,
+   * automatically calls fetchPlans().
+   * Default ttl = 5 minutes.
+   */
+  refreshPlansIfStale: (ttl?: number) => Promise<void>
 }
 
 type ProjectPlanStore = ProjectPlanState & ProjectPlanActions
@@ -66,6 +77,7 @@ export const useProjectPlanStore = create<ProjectPlanStore>()(
       // Initial state
       plans: [],
       activePlanId: null,
+      lastFetched: null,
 
       // Actions
       // Create plan in backend (JSON or multipart) then persist in store
@@ -148,6 +160,15 @@ export const useProjectPlanStore = create<ProjectPlanStore>()(
         }))
 
         return newPlan
+      },
+
+      // Public helper: refetch plans when stale (default 5 min)
+      refreshPlansIfStale: async (ttl: number = 5 * 60 * 1000) => {
+        const { lastFetched, fetchPlans } = get()
+        if (!lastFetched || Date.now() - lastFetched > ttl) {
+          console.log('[ProjectPlanStore] Cache stale – refetching project plans')
+          await fetchPlans()
+        }
       },
 
       // Fetch plans from backend with pagination
@@ -289,6 +310,7 @@ export const useProjectPlanStore = create<ProjectPlanStore>()(
           set(() => ({
             plans: mappedPlans,
             activePlanId: mappedPlans[0]?.id ?? null,
+            lastFetched: Date.now(),
           }))
         } catch (err) {
           console.error('Error fetching project plans', err)
