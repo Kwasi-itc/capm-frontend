@@ -42,7 +42,7 @@ function InnerDocumentViewPage() {
   const planId = params.planId as string
   const docType = params.docType as DocumentType
 
-  const { plans, updateDocumentStatus, addModificationRequest, generateDocument, canGenerateDocument, fetchResearchDocument, fetchTechnicalArchitectureDocument, fetchRequirementsDocument, fetchWorkBreakdownDocument, fetchPlans } = useProjectPlanStore()
+  const { plans, updateDocumentStatus, addModificationRequest, generateDocument, canGenerateDocument, fetchResearchDocument, fetchTechnicalArchitectureDocument, fetchRequirementsDocument, fetchWorkBreakdownDocument, approveDocument, fetchPlans } = useProjectPlanStore()
   const [modificationRequest, setModificationRequest] = useState('')
   const [showModificationInput, setShowModificationInput] = useState(false)
   const [copySuccess, setCopySuccess] = useState(false)
@@ -236,40 +236,8 @@ function InnerDocumentViewPage() {
   }
 
   const handleApprove = async () => {
-    // Resolve access token (same logic used in the store)
-    let accessToken: string | null = null
-    if (typeof window !== 'undefined') {
-      accessToken =
-        localStorage.getItem('accessToken') ??
-        (() => {
-          try {
-            const persisted = JSON.parse(localStorage.getItem('auth-storage') || '{}')
-            return persisted?.state?.accessToken || persisted?.state?.token || null
-          } catch {
-            return null
-          }
-        })()
-    }
-
     try {
-      const res = await fetch(
-        `${process.env.NEXT_PUBLIC_API_URL}/project-plans/${planId}/approve/${docType}`,
-        {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
-          },
-          credentials: 'include',
-        },
-      )
-
-      if (!res.ok) throw new Error(await res.text())
-
-      // Update local state to reflect approval
-      updateDocumentStatus(planId, docType, 'approved')
-
-      // Navigate back to the plan overview
+      await approveDocument(planId, docType)
       router.push(`/workspace/plans/${planId}`)
     } catch (error) {
       console.error('Failed to approve document', error)

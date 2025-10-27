@@ -47,6 +47,7 @@ interface ProjectPlanActions {
   fetchTechnicalArchitectureDocument: (planId: string) => Promise<string>
   fetchRequirementsDocument: (planId: string) => Promise<string>
   fetchWorkBreakdownDocument: (planId: string) => Promise<string>
+  approveDocument: (planId: string, type: DocumentType) => Promise<void>
   /**
    * If cached plans are older than `ttl` (ms) or not fetched yet,
    * automatically calls fetchPlans().
@@ -882,5 +883,46 @@ export const useProjectPlanStore = create<ProjectPlanStore>()(
 
         return content
       },
-    })
-)
+
+      // Approve a document by calling backend and update local store
+      approveDocument: async (planId: string, type: DocumentType): Promise<void> => {
+        // Resolve auth token
+        let accessToken: string | null = null
+        if (typeof window !== 'undefined') {
+          accessToken =
+            localStorage.getItem('accessToken') ??
+            (() => {
+              try {
+                const persisted = JSON.parse(localStorage.getItem('auth-storage') || '{}')
+                return persisted?.state?.accessToken || persisted?.state?.token || null
+              } catch {
+                return null
+              }
+            })()
+        }
+
+        const baseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'
+        const res = await fetch(
+          `${baseUrl}/project-plans/${planId}/approve/${type}`,
+          {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+            },
+            credentials: 'include',
+          },
+        )
+
+        if (!res.ok) {
+          const msg = await res.text()
+          console.error('[ProjectPlanStore] Failed to approve document', msg)
+          throw new Error(msg || 'Failed to approve document')
+        }
+
+        // Update local status
+        get().updateDocumentStatus(planId, type, 'approved')
+      },
+
+      // Public helper: refetch plans when stale (default 5 min)
+      refreshPlansIfStale: async (ttl: number = 5 * 60 * 1000) => {
