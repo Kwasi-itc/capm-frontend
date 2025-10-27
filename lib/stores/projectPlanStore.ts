@@ -163,14 +163,6 @@ export const useProjectPlanStore = create<ProjectPlanStore>()(
         return newPlan
       },
 
-      // Public helper: refetch plans when stale (default 5 min)
-      refreshPlansIfStale: async (ttl: number = 5 * 60 * 1000) => {
-        const { lastFetched, fetchPlans } = get()
-        if (!lastFetched || Date.now() - lastFetched > ttl) {
-          console.log('[ProjectPlanStore] Cache stale – refetching project plans')
-          await fetchPlans()
-        }
-      },
 
       // Fetch plans from backend with pagination
       fetchPlans: async ({ recent = false, limit = 20, offset = 0 } = {}) => {
