@@ -1,0 +1,147 @@
+\documentclass{beamer}
+
+\usetheme{Madrid}
+\usecolortheme{default}
+\usepackage[utf8]{inputenc}
+\usepackage{graphicx}
+\usepackage{hyperref}
+
+\title[System Features]{Modern Project-Workspace Platform \\ \vspace{0.2cm}Key Features Overview}
+\author{Engineering Team}
+\date{\today}
+
+\begin{document}
+
+% ------------------------------------------------------------------
+\begin{frame}
+  \titlepage
+\end{frame}
+
+% ------------------------------------------------------------------
+\begin{frame}{Agenda}
+  \tableofcontents
+\end{frame}
+
+% ------------------------------------------------------------------
+\section{High-Level Architecture}
+\begin{frame}{High-Level Architecture}
+  \begin{itemize}
+    \item \textbf{Next.js 13 App Router} for server-side rendering and API routes.
+    \item \textbf{React} client components with Zustand stores for state management.
+    \item \textbf{Tailwind CSS} + shadcn/ui for consistent, accessible UI.
+    \item \textbf{Teamwork API} integration for projects, tasks and comments.
+    \item \textbf{OpenAI \& Anthropic} adapters for AI-powered code \& document generation.
+  \end{itemize}
+\end{frame}
+
+% ------------------------------------------------------------------
+\section{Authentication}
+\begin{frame}{Authentication}
+  \begin{itemize}
+    \item Email / password login screen (`/login`).
+    \item Tokens stored in \textbf{Zustand persist} (localStorage).
+    \item Client-side auth guard in layout components.
+    \item Extensible for cookie / server middleware in the future.
+  \end{itemize}
+\end{frame}
+
+% ------------------------------------------------------------------
+\section{Dashboard}
+\begin{frame}{Dashboard}
+  \begin{itemize}
+    \item Responsive two-pane layout with \textbf{collapsible Sidebar} and Header.
+    \item Jump-to modal for quick navigation (\verb|Ctrl+K|).
+    \item Smart pagination component for large data sets.
+    \item Global search and starred items.
+  \end{itemize}
+\end{frame}
+
+% ------------------------------------------------------------------
+\section{Projects Module}
+\begin{frame}{Projects Module}
+  \begin{itemize}
+    \item List, star and filter projects fetched from Teamwork.
+    \item Project details view with tabs:
+          \begin{itemize}
+            \item Overview
+            \item My Tasks / Team Tasks (\textbf{/projects/\{id\}/tasks})
+            \item Change Log
+            \item Supporting files (secure download links)
+          \end{itemize}
+    \item Task filters with reusable modal component.
+  \end{itemize}
+\end{frame}
+
+% ------------------------------------------------------------------
+\section{Tasks \& Comments}
+\begin{frame}{Tasks \& Comments}
+  \begin{itemize}
+    \item REST endpoints:
+          \verb|/api/teamwork/projects/{id}/tasks| \& \verb|/api/teamwork/tasks/{taskId}/comments|.
+    \item Mock data fallback when Teamwork credentials are missing.
+    \item Add comment flow:
+          \begin{enumerate}
+            \item POST comment JSON to API route.
+            \item Forward to Teamwork or local mock store.
+            \item Optimistic UI update on success.
+          \end{enumerate}
+  \end{itemize}
+\end{frame}
+
+% ------------------------------------------------------------------
+\section{AI Playground}
+\begin{frame}{AI Playground}
+  \begin{itemize}
+    \item Real-time chat interface for code generation.
+    \item Supports \textbf{file uploads} for contextual prompts.
+    \item Copy / download generated snippets in any language.
+    \item Switch between OpenAI, Anthropic or local mock generator.
+  \end{itemize}
+\end{frame}
+
+% ------------------------------------------------------------------
+\section{Workspace \& Document Generation}
+\begin{frame}{Workspace \& Document Generation}
+  \begin{itemize}
+    \item Guided workflow to generate:
+          \begin{itemize}
+            \item Requirements
+            \item Technical Architecture
+            \item Work Breakdown
+            \item Tasks List
+          \end{itemize}
+    \item Each document tracked with status \& change log.
+    \item Supports regeneration and approval / rejection lifecycle.
+  \end{itemize}
+\end{frame}
+
+% ------------------------------------------------------------------
+\section{Reusable UI Components}
+\begin{frame}{Reusable UI Components}
+  \begin{itemize}
+    \item Button, Card, Badge, Combobox, Popover… built atop \textbf{shadcn/ui}.
+    \item Utility \verb|cn(...)| for Tailwind class merging.
+    \item \textbf{SmartPagination} for accessible, condensed page lists.
+  \end{itemize}
+\end{frame}
+
+% ------------------------------------------------------------------
+\section{Extensibility Roadmap}
+\begin{frame}{Extensibility Roadmap}
+  \begin{itemize}
+    \item OAuth2 / SSO authentication.
+    \item Real Teamwork webhooks for live task updates.
+    \item Role-based access control (RBAC).
+    \item AI agent auto-assignment of tasks.
+    \item Mobile-first PWA shell.
+  \end{itemize}
+\end{frame}
+
+% ------------------------------------------------------------------
+\section{Thank You}
+\begin{frame}{Questions?}
+  \centering
+  \Huge{\textbf{Q \& A}}
+\end{frame}
+
+\end{document}
