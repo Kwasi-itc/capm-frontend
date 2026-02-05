@@ -138,10 +138,11 @@ export async function POST(
 ) {
   try {
     const taskId = params.taskId
-    const { content, authorId } = await request.json()
+    const { content, authorId, authorName, authorAvatar } = await request.json()
     console.log('[AddComment] Incoming payload', {
       taskId,
       authorId,
+      authorName,
       contentPreview: content?.slice(0, 120) || '',
     })
 
@@ -243,13 +244,14 @@ export async function POST(
     }
     
     // Fallback if we can't fetch the full comment details
+    // Use the provided author info from the frontend instead of placeholder
     const newComment = {
       id: newCommentId?.toString() || Date.now().toString(),
       content: content,
       author: {
         id: authorId || 'current-user',
-        name: 'You',
-        avatar: 'Y',
+        name: authorName || 'You',
+        avatar: authorAvatar || 'Y',
       },
       timestamp: new Date()
     }

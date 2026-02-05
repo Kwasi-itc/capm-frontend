@@ -21,7 +21,7 @@ export async function GET(
     
     // Build query parameters for tasks
     const tasksParams = new URLSearchParams({
-      pageSize: '200',
+      pageSize: '250',
       page: '1',
       includeCompletedTasks: 'true',
       includeCompletedSubtasks: 'true',
@@ -35,6 +35,7 @@ export async function GET(
         'Authorization': `Basic ${Buffer.from(`${apiKey}:password`).toString('base64')}`,
         'Content-Type': 'application/json',
       },
+      cache: 'no-store',
     })
 
     if (!tasksResponse.ok) {
@@ -44,43 +45,6 @@ export async function GET(
 
     const tasksData = await tasksResponse.json()
     console.log('Tasks API Response: total tasks', (tasksData.tasks || []).length)
-
-    // -----------------------------------------------------------
-    //  Helper to resolve a Teamwork user → { name, avatar }
-    //  (cache results so we only hit the API once per person)
-    // -----------------------------------------------------------
-    const personCache = new Map<string, { name: string; avatar: string }>()
-    const getPerson = async (personId: string | number) => {
-      const id = personId?.toString()
-      if (!id) return null
-      if (personCache.has(id)) return personCache.get(id)
-
-      try {
-        const personRes = await fetch(`${teamworkUrl}/people/${id}.json`, {
-          headers: {
-            Authorization: `Basic ${Buffer.from(`${apiKey}:password`).toString('base64')}`,
-            'Content-Type': 'application/json',
-          },
-        })
-        if (personRes.ok) {
-          const personJson = await personRes.json()
-          const p = personJson.person || {}
-          const name = `${p['first-name'] || ''} ${p['last-name'] || ''}`.trim() || 'Unknown User'
-          const avatar =
-            (p['first-name']?.[0] || p.firstName?.[0] || '') +
-            (p['last-name']?.[0] || p.lastName?.[0] || '') ||
-            'U'
-
-          const data = { name, avatar }
-          console.log('[getPerson] resolved user', id, data)
-          personCache.set(id, data)
-          return data
-        }
-      } catch (err) {
-        console.error('Error fetching person', id, err)
-      }
-      return null
-    }
 
     // Transform tasks data
     const tasks = await Promise.all((tasksData.tasks || []).map(async (task: any) => {
@@ -116,72 +80,7 @@ export async function GET(
         priority = 'low'
       }
 
-      // Fetch comments via Teamwork comments endpoint (V1)
-      let comments: any[] = []
-      try {
-        const commentsUrl = `${teamworkUrl}/tasks/${task.id}/comments.json?page=1&pageSize=100`
-        const commentsResponse = await fetch(commentsUrl, {
-          headers: {
-            'Authorization': `Basic ${Buffer.from(`${apiKey}:password`).toString('base64')}`,
-            'Content-Type': 'application/json',
-          },
-        })
-
-        if (commentsResponse.ok) {
-          const commentsData = await commentsResponse.json()
-          comments = await Promise.all(
-            (commentsData.comments || []).map(async (comment: any) => {
-              const authorId = comment.postedByUserId || comment.userId || comment.authorId
-              // First, try to use the name data already present on the comment
-              let authorData: any = {
-                firstName: comment['author-firstname'] || comment.authorFirstName,
-                lastName: comment['author-lastname'] || comment.authorLastName,
-                avatarUrl: comment['author-avatar-url'] || comment.authorAvatarUrl,
-              }
-              // If those fields are empty, fall back to the users block included by Teamwork
-              if (!authorData.firstName && !authorData.lastName) {
-                authorData = commentsData.included?.users?.[authorId]
-              }
-
-              // Fallback – fetch person if not included
-              if (!authorData) {
-                authorData = await getPerson(authorId)
-              }
-
-              return {
-                id: comment.id?.toString() || Math.random().toString(),
-                content: comment.body || comment.content || comment.text || '',
-                author: {
-                  id: authorId?.toString() || '0',
-                  name:
-                    authorData?.name ||
-                    `${authorData?.firstName || authorData?.['first-name'] || ''} ${
-                      authorData?.lastName || authorData?.['last-name'] || ''
-                    }`.trim() ||
-                    'Unknown User',
-                  avatar:
-                    authorData?.avatar ||
-                    `${
-                      authorData?.firstName?.[0] ||
-                      authorData?.['first-name']?.[0] ||
-                      ''
-                    }${
-                      authorData?.lastName?.[0] ||
-                      authorData?.['last-name']?.[0] ||
-                      ''
-                    }` ||
-                    'U',
-                },
-                timestamp: new Date(
-                  comment.postedOn || comment.createdAt || comment.createdOn || Date.now()
-                ),
-              }
-            })
-          )
-        }
-      } catch (err) {
-        console.error('Error fetching comments for task', task.id, err)
-      }
+      // Do not fetch comments here; comments will be loaded on-demand on the client
 
       // Get tags
       const tags: string[] = []
@@ -211,7 +110,7 @@ export async function GET(
         dueDate: task.dueDate || task.dueAt || 'No due date',
         priority,
         tags,
-        comments,
+        comments: [],
       }
     }))
 

@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button'
 import { useProjectPlanStore } from '@/lib/stores/projectPlanStore'
 import { DOCUMENT_TEMPLATES, type DocumentType } from '@/types/project-plan'
 import { FileText, Code, List, CheckSquare, Book, Lock, Sparkles, Rocket, Loader2, Check } from 'lucide-react'
+import { toast } from 'sonner'
 
 const iconMap = { FileText, Code, List, CheckSquare, Book }
 
@@ -18,18 +19,29 @@ function InnerPlanDetailsPage() {
   const planId = params.id as string
   const { plans, deletePlan, fetchPlans } = useProjectPlanStore()
 
-  // Keep project plans fresh with React-Query
+  // Keep project plans fresh with React-Query (only fetch plans not in Teamwork)
   useQuery({
     queryKey: ['project-plans'],
     queryFn: async () => {
-      await fetchPlans()
+      await fetchPlans({ in_teamwork: false })
     },
     refetchOnWindowFocus: true,
     staleTime: 5 * 60 * 1000,
   })
   const [isCreating, setIsCreating] = useState(false)
+  const [loadingMessage, setLoadingMessage] = useState('Creating in Teamwork...')
 
   const plan = useMemo(() => plans.find(p => p.id === planId) || null, [plans, planId])
+
+  // Check if all 3 required documents are approved (before early return to avoid hook order issues)
+  const allDocumentsApproved = useMemo(() => {
+    if (!plan) return false
+    return (
+      plan.documents.requirements?.status === 'approved' &&
+      plan.documents.technicalArchitecture?.status === 'approved' &&
+      plan.documents.workBreakdown?.status === 'approved'
+    )
+  }, [plan])
 
   if (!plan) {
     return (
@@ -62,49 +74,61 @@ function InnerPlanDetailsPage() {
     router.push(`/workspace/document/${plan.id}/${type}`)
   }
 
-  // Check if all 3 required documents are approved
-  const allDocumentsApproved = useMemo(() => {
-    return (
-      plan.documents.requirements?.status === 'approved' &&
-      plan.documents.technicalArchitecture?.status === 'approved' &&
-      plan.documents.workBreakdown?.status === 'approved'
-    )
-  }, [plan])
-
   const handleCreateProject = async () => {
     if (!allDocumentsApproved) return
 
-    const confirmed = confirm(
-      `Create "${plan.name}" as a project in Teamwork?\n\nThis will:\n• Create the project in Teamwork\n• Remove this plan from the Project Plans list\n\nContinue?`
-    )
-
-    if (!confirmed) return
-
     setIsCreating(true)
+    
     try {
-      const response = await fetch('/api/teamwork/projects', {
+      // Get access token
+      let accessToken: string | null = null
+      if (typeof window !== 'undefined') {
+        accessToken = localStorage.getItem('accessToken') ?? 
+          (() => {
+            try {
+              const persisted = JSON.parse(localStorage.getItem('auth-storage') || '{}')
+              return persisted?.state?.accessToken || persisted?.state?.token || null
+            } catch {
+              return null
+            }
+          })()
+      }
+
+      const baseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'
+      
+      const response = await fetch(`${baseUrl}/project-plans/${planId}/create-teamwork`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          name: plan.name,
-          description: plan.description,
-        }),
+        headers: {
+          'Content-Type': 'application/json',
+          ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+        },
+        credentials: 'include',
       })
 
-      if (!response.ok) throw new Error('Failed to create project')
-
+      if (!response.ok) {
+        const errorMsg = await response.text()
+        throw new Error(errorMsg || 'Failed to create project in Teamwork')
+      }
+      
       const data = await response.json()
       console.log('Project created in Teamwork:', data)
 
-      // Remove the plan from project plans
-      deletePlan(planId)
+      // Refresh the plans to get updated isCreatedInTeamwork status (fetch all to see the newly created one)
+      // Note: We don't pass in_teamwork parameter to get all plans
+      await fetchPlans()
 
-      // Redirect to workspace with success message
-      alert(`✅ Project "${plan.name}" successfully created in Teamwork!`)
-      router.push('/workspace')
+      // Show success message
+      toast.success('Project created in Teamwork!', {
+        description: `"${plan.name}" has been created in Teamwork, documents and tasks have been attached`,
+      })
+      
+      // Redirect to workspace plans
+      router.push('/workspace/plans')
     } catch (error) {
       console.error('Error creating project:', error)
-      alert('Failed to create project in Teamwork. Please try again.')
+      toast.error('Failed to create project in Teamwork', {
+        description: error instanceof Error ? error.message : 'Please try again.',
+      })
     } finally {
       setIsCreating(false)
     }
@@ -135,7 +159,7 @@ function InnerPlanDetailsPage() {
                     <div className="p-2 rounded-lg bg-blue-100">
                       <Icon className="h-6 w-6 text-blue-600" />
                     </div>
-                    <div>
+                    <div className="flex-1">
                       <CardTitle className="text-base">{t.name}</CardTitle>
                       <CardDescription className="text-xs mt-1">{t.description}</CardDescription>
                       {t.order > 1 && (
@@ -174,40 +198,61 @@ function InnerPlanDetailsPage() {
                   <div className="h-2 rounded bg-gray-100 overflow-hidden">
                     <div
                       className="h-2 bg-blue-600 transition-all"
-                      style={{ width: `${Math.round((DOCUMENT_TEMPLATES.filter(t => getStatus(t.type) === 'approved').length / DOCUMENT_TEMPLATES.length) * 100)}%` }}
+                      style={{ width: `${Math.round((DOCUMENT_TEMPLATES.filter(t => t.type !== 'research' && getStatus(t.type) === 'approved').length / DOCUMENT_TEMPLATES.filter(t => t.type !== 'research').length) * 100)}%` }}
                     />
                   </div>
                   <div className="text-xs text-gray-500 mt-1">
-                    {DOCUMENT_TEMPLATES.filter(t => getStatus(t.type) === 'approved').length} of {DOCUMENT_TEMPLATES.length} approved
+                    {DOCUMENT_TEMPLATES.filter(t => t.type !== 'research' && getStatus(t.type) === 'approved').length} of {DOCUMENT_TEMPLATES.filter(t => t.type !== 'research').length} approved
                   </div>
                 </div>
 
                 {allDocumentsApproved && (
                   <div className="pt-3 border-t">
-                    <div className="flex items-center space-x-2 text-green-600 bg-green-50 p-3 rounded-lg mb-3">
-                      <Check className="h-5 w-5" />
-                      <span className="text-sm font-semibold">All Documents Approved!</span>
-                    </div>
-                    <Button
-                      onClick={handleCreateProject}
-                      disabled={isCreating}
-                      className="w-full bg-blue-600 hover:bg-blue-700"
-                    >
-                      {isCreating ? (
-                        <>
-                          <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                          Creating Project...
-                        </>
-                      ) : (
-                        <>
+                    {plan.isCreatedInTeamwork ? (
+                      <>
+                        <div className="flex items-center space-x-2 text-blue-600 bg-blue-50 p-3 rounded-lg mb-3">
+                          <Check className="h-5 w-5" />
+                          <span className="text-sm font-semibold">Project created in Teamwork</span>
+                        </div>
+                        <Button
+                          disabled={true}
+                          className="w-full bg-gray-400 text-gray-700 cursor-not-allowed"
+                        >
                           <Rocket className="h-4 w-4 mr-2" />
-                          Create Project in Teamwork
-                        </>
-                      )}
-                    </Button>
-                    <p className="text-xs text-gray-500 mt-2 text-center">
-                      This will create the project in Teamwork and remove it from Project Plans
-                    </p>
+                          Project created in Teamwork
+                        </Button>
+                        <p className="text-xs text-gray-500 mt-2 text-center">
+                          This project has already been created in Teamwork
+                        </p>
+                      </>
+                    ) : (
+                      <>
+                        <div className="flex items-center space-x-2 text-green-600 bg-green-50 p-3 rounded-lg mb-3">
+                          <Check className="h-5 w-5" />
+                          <span className="text-sm font-semibold">All Documents Approved!</span>
+                        </div>
+                        <Button
+                          onClick={handleCreateProject}
+                          disabled={isCreating}
+                          className="w-full bg-blue-600 hover:bg-blue-700"
+                        >
+                          {isCreating ? (
+                            <>
+                              <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                              {loadingMessage}
+                            </>
+                          ) : (
+                            <>
+                              <Rocket className="h-4 w-4 mr-2" />
+                              Create Project in Teamwork
+                            </>
+                          )}
+                        </Button>
+                        <p className="text-xs text-gray-500 mt-2 text-center">
+                          This will create the project in Teamwork, attach documents, and create tasks
+                        </p>
+                      </>
+                    )}
                   </div>
                 )}
               </div>

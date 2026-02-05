@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -66,11 +66,7 @@ export default function ProjectsPage() {
   const [totalProjects, setTotalProjects] = useState(0)
   const [pageSize] = useState(20)
 
-  useEffect(() => {
-    fetchProjects()
-  }, [currentPage])
-
-  const fetchProjects = async () => {
+  const fetchProjects = useCallback(async () => {
     try {
       setIsLoading(true)
       const response = await fetch(`/api/teamwork/projects?page=${currentPage}&limit=${pageSize}`)
@@ -94,7 +90,11 @@ export default function ProjectsPage() {
     } finally {
       setIsLoading(false)
     }
-  }
+  }, [currentPage, pageSize])
+
+  useEffect(() => {
+    fetchProjects()
+  }, [fetchProjects])
 
   const filteredProjects = projects.filter(project =>
     project.name.toLowerCase().includes(searchTerm.toLowerCase()) ||

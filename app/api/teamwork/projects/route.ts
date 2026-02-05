@@ -91,6 +91,8 @@ export async function GET(request: NextRequest) {
     const page = searchParams.get('page') || '1'
     const limit = searchParams.get('limit') || '20'
     const status = searchParams.get('status') || 'all'
+    const orderBy = searchParams.get('orderBy') || 'name' // Default to name
+    const orderMode = searchParams.get('orderMode') || 'asc' // Default to ascending
 
     // Get Teamwork API credentials
     const teamworkUrl = process.env.NEXT_PUBLIC_TEAMWORK_API_URL
@@ -123,6 +125,8 @@ export async function GET(request: NextRequest) {
     const queryParams = new URLSearchParams({
       page,
       pageSize: limit,
+      orderBy,
+      orderMode,
       includeProjectUserInfo: 'true', // Get starred status per user
       includeCounts: 'true', // Get task counts
       includeCustomFields: 'false', // Don't need custom fields for list view

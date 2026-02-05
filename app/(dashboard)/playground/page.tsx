@@ -51,6 +51,18 @@ export default function PlaygroundPage() {
   const messagesEndRef = useRef<HTMLDivElement>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
 
+  const createNewSession = () => {
+    const newSession: Session = {
+      id: Date.now().toString(),
+      name: `Session ${sessions.length + 1}`,
+      messages: [],
+      createdAt: new Date()
+    }
+    setSessions([...sessions, newSession])
+    setActiveSessionId(newSession.id)
+    setContext('')
+  }
+
   useEffect(() => {
     // Load sessions from localStorage
     const savedSessions = localStorage.getItem('playground-sessions')
@@ -75,6 +87,7 @@ export default function PlaygroundPage() {
       // Create default session
       createNewSession()
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   useEffect(() => {
@@ -90,18 +103,6 @@ export default function PlaygroundPage() {
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
-  }
-
-  const createNewSession = () => {
-    const newSession: Session = {
-      id: Date.now().toString(),
-      name: `Session ${sessions.length + 1}`,
-      messages: [],
-      createdAt: new Date()
-    }
-    setSessions([...sessions, newSession])
-    setActiveSessionId(newSession.id)
-    setContext('')
   }
 
   const deleteSession = (sessionId: string) => {
@@ -371,9 +372,9 @@ export default function PlaygroundPage() {
                     <span className="font-medium">Try asking:</span>
                   </p>
                   <div className="space-y-1 text-sm text-gray-600">
-                    <p>• "Create a React login form with validation"</p>
-                    <p>• "Write a Python function to sort an array"</p>
-                    <p>• "Build a REST API endpoint for user authentication"</p>
+                    <p>• &quot;Create a React login form with validation&quot;</p>
+                    <p>• &quot;Write a Python function to sort an array&quot;</p>
+                    <p>• &quot;Build a REST API endpoint for user authentication&quot;</p>
                   </div>
                 </div>
               </div>

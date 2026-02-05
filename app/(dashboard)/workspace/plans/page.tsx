@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { useProjectPlanStore } from '@/lib/stores/projectPlanStore'
-import { Plus, Upload, X } from 'lucide-react'
+import { Plus, Upload, X, Loader2 } from 'lucide-react'
 import { toast } from 'sonner'
 
 function InnerPlansIndexPage() {
@@ -19,15 +19,18 @@ function InnerPlansIndexPage() {
   const [newPlanName, setNewPlanName] = useState('')
   const [newPlanDescription, setNewPlanDescription] = useState('')
   const [supportingFiles, setSupportingFiles] = useState<any[]>([])
+  const [isCreating, setIsCreating] = useState(false)
 
-  // Keep project plans fresh with React-Query
+  // Keep project plans fresh with React-Query (only fetch plans not in Teamwork)
   useQuery({
     queryKey: ['project-plans'],
     queryFn: async () => {
-      await fetchPlans({ limit: 20, offset: 0 })
+      await fetchPlans({ limit: 20, offset: 0, in_teamwork: false })
+      return { success: true }
     },
-    refetchOnWindowFocus: true,
+    refetchOnWindowFocus: false, // Prevent excessive refetches
     staleTime: 5 * 60 * 1000,
+    gcTime: 10 * 60 * 1000, // Keep in cache for 10 minutes
   })
 
   useEffect(() => {
@@ -50,14 +53,14 @@ function InnerPlansIndexPage() {
     const newFiles = []
     for (let i = 0; i < files.length; i++) {
       const file = files[i]
-      const content = await file.text()
       
+      // Store the original File object directly - this preserves all file data
       newFiles.push({
         id: Date.now().toString() + i,
         name: file.name,
         type: file.type,
         size: file.size,
-        content,
+        file: file, // Store the original File object
         uploadedAt: new Date(),
       })
     }
@@ -74,23 +77,29 @@ function InnerPlansIndexPage() {
       toast.error('Please enter a project name')
       return
     }
+    setIsCreating(true)
+    try {
+      const newPlan = await createPlan({
+        name: newPlanName,
+        description: newPlanDescription,
+        supportingFiles,
+      })
 
-    const newPlan = await createPlan({
-      name: newPlanName,
-      description: newPlanDescription,
-      supportingFiles,
-    })
+      toast.success('Project plan created successfully!')
 
-    toast.success('Project plan created successfully!')
-    
-    // Reset form
-    setNewPlanName('')
-    setNewPlanDescription('')
-    setSupportingFiles([])
-    setShowNewPlanModal(false)
+      // Reset form
+      setNewPlanName('')
+      setNewPlanDescription('')
+      setSupportingFiles([])
+      setShowNewPlanModal(false)
 
-    // Navigate directly to the new plan’s detail page
-    router.push(`/workspace/plans/${newPlan.id}`)
+      // Navigate directly to the new plan’s detail page
+      router.push(`/workspace/plans/${newPlan.id}`)
+    } catch (e: any) {
+      toast.error(e?.message || 'Failed to create project plan')
+    } finally {
+      setIsCreating(false)
+    }
   }
 
   return (
@@ -128,11 +137,7 @@ function InnerPlansIndexPage() {
 
               <div className="space-y-2">
                 <label className="text-sm font-medium">Supporting Files (Optional)</label>
-                <div className="border-2 border-dashed border-gray-300 rounded-lg p-6 text-center">
-                  <Upload className="h-8 w-8 text-gray-400 mx-auto mb-2" />
-                  <p className="text-sm text-gray-600 mb-2">
-                    Upload documents, specs, or requirements
-                  </p>
+                <div className="flex items-center gap-2">
                   <input
                     type="file"
                     multiple
@@ -140,22 +145,23 @@ function InnerPlansIndexPage() {
                     className="hidden"
                     id="file-upload"
                   />
-                  <label htmlFor="file-upload">
-                    <Button type="button" variant="outline" size="sm" onClick={() => document.getElementById('file-upload')?.click()}>
+                  <label htmlFor="file-upload" className="flex-1">
+                    <Button type="button" variant="outline" size="sm" className="w-full" onClick={() => document.getElementById('file-upload')?.click()}>
+                      <Upload className="h-4 w-4 mr-2" />
                       Choose Files
                     </Button>
                   </label>
                 </div>
 
                 {supportingFiles.length > 0 && (
-                  <div className="space-y-2 mt-3">
+                  <div className="space-y-1.5 mt-2">
                     {supportingFiles.map((file) => (
                       <div
                         key={file.id}
-                        className="flex items-center justify-between p-2 bg-gray-50 rounded border border-gray-200"
+                        className="flex items-center justify-between px-2 py-1.5 bg-gray-50 rounded text-sm"
                       >
                         <div className="flex-1 min-w-0">
-                          <p className="text-sm font-medium text-gray-900 truncate">
+                          <p className="text-sm text-gray-900 truncate">
                             {file.name}
                           </p>
                           <p className="text-xs text-gray-500">
@@ -164,9 +170,10 @@ function InnerPlansIndexPage() {
                         </div>
                         <button
                           onClick={() => removeFile(file.id)}
-                          className="ml-2 text-red-500 hover:text-red-700"
+                          className="ml-2 text-red-500 hover:text-red-700 p-1"
+                          aria-label="Remove file"
                         >
-                          <X className="h-4 w-4" />
+                          <X className="h-3.5 w-3.5" />
                         </button>
                       </div>
                     ))}
@@ -179,10 +186,20 @@ function InnerPlansIndexPage() {
                 <Button
                   onClick={handleCreatePlan}
                   className="flex-1"
-                  disabled={!newPlanName.trim()}
+                  disabled={!newPlanName.trim() || isCreating}
+                  aria-busy={isCreating}
                 >
-                  <Plus className="h-4 w-4 mr-2" />
-                  Create Project Plan
+                  {isCreating ? (
+                    <>
+                      <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                      Creating project plan...
+                    </>
+                  ) : (
+                    <>
+                      <Plus className="h-4 w-4 mr-2" />
+                      Create Project Plan
+                    </>
+                  )}
                 </Button>
                 <Button
                   variant="outline"

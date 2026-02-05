@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query'
 import { useParams, useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
@@ -17,17 +17,170 @@ import {
   Download,
   Clock,
   MessageSquare,
-  Loader2
+  Loader2,
+  AlertCircle
 } from 'lucide-react'
 
 import ReactMarkdown from 'react-markdown'
+import type { Components } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
+import { toast } from 'sonner'
+import { MermaidDiagram } from '@/components/ui/mermaid-diagram'
+
+const MARKDOWN_COMPONENTS: Components = {
+  h1: ({ children, ...props }) => (
+    <h1 className="text-2xl font-bold mt-6 mb-4 text-gray-900 first:mt-0" {...props}>
+      {children}
+    </h1>
+  ),
+  h2: ({ children, ...props }) => (
+    <h2 className="text-xl font-bold mt-5 mb-3 text-gray-900" {...props}>
+      {children}
+    </h2>
+  ),
+  h3: ({ children, ...props }) => (
+    <h3 className="text-lg font-bold mt-4 mb-2 text-gray-900" {...props}>
+      {children}
+    </h3>
+  ),
+  h4: ({ children, ...props }) => (
+    <h4 className="text-base font-bold mt-3 mb-2 text-gray-900" {...props}>
+      {children}
+    </h4>
+  ),
+  h5: ({ children, ...props }) => (
+    <h5 className="text-sm font-bold mt-2 mb-2 text-gray-900" {...props}>
+      {children}
+    </h5>
+  ),
+  h6: ({ children, ...props }) => (
+    <h6 className="text-sm font-semibold mt-2 mb-2 text-gray-900" {...props}>
+      {children}
+    </h6>
+  ),
+  p: ({ children, ...props }) => (
+    <p className="text-sm leading-relaxed my-3 text-gray-700" {...props}>
+      {children}
+    </p>
+  ),
+  ul: ({ children, ...props }) => (
+    <ul className="list-disc list-outside my-3 ml-6 space-y-1" {...props}>
+      {children}
+    </ul>
+  ),
+  ol: ({ children, ...props }) => (
+    <ol className="list-decimal list-outside my-3 ml-6 space-y-1" {...props}>
+      {children}
+    </ol>
+  ),
+  li: ({ children, ...props }) => (
+    <li className="text-sm text-gray-700 leading-relaxed" {...props}>
+      {children}
+    </li>
+  ),
+  code: ({ node, className, children, ...props }: any) => {
+    const match = /language-(\w+)/.exec(className || '')
+    const isInline = !match
+
+    if (isInline) {
+      return (
+        <code className="bg-gray-100 text-blue-600 px-1.5 py-0.5 rounded text-sm font-mono" {...props}>
+          {children}
+        </code>
+      )
+    }
+
+    const language = match[1]
+    if (language === 'mermaid') {
+      const mermaidCode = String(children).replace(/\n$/, '')
+      return <MermaidDiagram chart={mermaidCode} />
+    }
+
+    return (
+      <div className="bg-gray-50 border border-gray-200 rounded-lg p-4 my-4 overflow-x-auto">
+        <pre className="text-sm font-mono whitespace-pre overflow-x-auto">
+          <code className={className} {...props}>
+            {children}
+          </code>
+        </pre>
+      </div>
+    )
+  },
+  pre: ({ children, ...props }) => (
+    <pre className="bg-gray-50 border border-gray-200 rounded-lg p-4 my-4 overflow-x-auto" {...props}>
+      {children}
+    </pre>
+  ),
+  blockquote: ({ children, ...props }) => (
+    <blockquote className="border-l-4 border-blue-500 pl-4 italic my-4 text-gray-700 bg-gray-50 py-2 rounded-r" {...props}>
+      {children}
+    </blockquote>
+  ),
+  table: ({ children, ...props }) => (
+    <div className="overflow-x-auto my-4 border border-gray-300 rounded-lg">
+      <table className="min-w-full divide-y divide-gray-200" {...props}>
+        {children}
+      </table>
+    </div>
+  ),
+  thead: ({ children, ...props }) => (
+    <thead className="bg-gray-100" {...props}>
+      {children}
+    </thead>
+  ),
+  tbody: ({ children, ...props }) => (
+    <tbody className="bg-white divide-y divide-gray-200" {...props}>
+      {children}
+    </tbody>
+  ),
+  th: ({ children, ...props }) => (
+    <th className="px-4 py-2 text-left text-sm font-semibold text-gray-900" {...props}>
+      {children}
+    </th>
+  ),
+  td: ({ children, ...props }) => (
+    <td className="px-4 py-2 text-sm text-gray-700" {...props}>
+      {children}
+    </td>
+  ),
+  a: ({ children, href, ...props }) => (
+    <a
+      href={href}
+      className="text-blue-600 hover:text-blue-800 underline"
+      target={href?.startsWith('http') ? '_blank' : undefined}
+      rel={href?.startsWith('http') ? 'noopener noreferrer' : undefined}
+      {...props}
+    >
+      {children}
+    </a>
+  ),
+  strong: ({ children, ...props }) => (
+    <strong className="font-bold text-gray-900" {...props}>
+      {children}
+    </strong>
+  ),
+  em: ({ children, ...props }) => (
+    <em className="italic text-gray-700" {...props}>
+      {children}
+    </em>
+  ),
+  hr: ({ ...props }) => <hr className="my-6 border-gray-300" {...props} />,
+  img: ({ src, alt, ...props }) => (
+    <img
+      src={src}
+      alt={alt}
+      className="max-w-full h-auto rounded-lg my-4 border border-gray-200"
+      {...props}
+    />
+  ),
+}
 
 const statusConfig = {
   'not-started': { label: 'Not Started', color: 'bg-gray-100 text-gray-800' },
   'generating': { label: 'Generating...', color: 'bg-blue-100 text-blue-800' },
   'under-review': { label: 'Under Review', color: 'bg-yellow-100 text-yellow-800' },
   'approved': { label: 'Approved', color: 'bg-green-100 text-green-800' },
+  'rejected': { label: 'Rejected', color: 'bg-red-100 text-red-800' },
 }
 
 // Helper to turn a doc type slug into "Title Case" (eg "work-breakdown" ➜ "Work Breakdown")
@@ -42,14 +195,25 @@ function InnerDocumentViewPage() {
   const planId = params.planId as string
   const docType = params.docType as DocumentType
 
-  const { plans, updateDocumentStatus, addModificationRequest, generateDocument, canGenerateDocument, fetchResearchDocument, fetchTechnicalArchitectureDocument, fetchRequirementsDocument, fetchWorkBreakdownDocument, approveDocument, fetchPlans } = useProjectPlanStore()
+  const { plans, updateDocumentStatus, addModificationRequest, submitFeedback, generateDocument, canGenerateDocument, fetchResearchDocument, fetchTechnicalArchitectureDocument, fetchRequirementsDocument, fetchWorkBreakdownDocument, approveDocument, fetchPlans, generationStatus } = useProjectPlanStore()
   const [modificationRequest, setModificationRequest] = useState('')
   const [showModificationInput, setShowModificationInput] = useState(false)
   const [copySuccess, setCopySuccess] = useState(false)
   const [isGenerating, setIsGenerating] = useState(false)
+  const [generationError, setGenerationError] = useState<string | null>(null)
+  const [isSubmittingFeedback, setIsSubmittingFeedback] = useState(false)
   const [isEditing, setIsEditing] = useState(false)
   // editable document text shown in the in-page editor
   const [editableContent, setEditableContent] = useState<string>('')
+
+  const markdownContent = useMemo(
+    () => (
+      <ReactMarkdown remarkPlugins={[remarkGfm]} components={MARKDOWN_COMPONENTS}>
+        {editableContent || ''}
+      </ReactMarkdown>
+    ),
+    [editableContent]
+  )
 
   // Keep project plans fresh with React Query
   useQuery({
@@ -58,7 +222,7 @@ function InnerDocumentViewPage() {
       await fetchPlans()
     },
     refetchOnWindowFocus: true,
-    staleTime: 5 * 60 * 1000,            // 5 minutes cache
+    staleTime: 10 * 60 * 1000,            // 5 minutes cache
   })
 
   const plan = plans.find(p => p.id === planId)
@@ -86,11 +250,14 @@ function InnerDocumentViewPage() {
   useEffect(() => {
     if (document?.content) {
       setEditableContent(document.content)
+      // Clear any error state when document is successfully loaded
+      setGenerationError(null)
     }
   }, [document])
 
   const handleGenerate = async () => {
     setIsGenerating(true)
+    setGenerationError(null)
 
     try {
       switch (docType) {
@@ -110,9 +277,15 @@ function InnerDocumentViewPage() {
           console.warn(`No fetch method implemented for document type: ${docType}`)
           break
       }
+      // Success - reset error state
+      setGenerationError(null)
     } catch (error) {
       console.error('Error generating/fetching document:', error)
-      alert('Failed to generate or fetch document. Please try again.')
+      const errorMessage = error instanceof Error ? error.message : 'Failed to generate or fetch document. Please try again.'
+      setGenerationError(errorMessage)
+      toast.error('Generation Failed', {
+        description: errorMessage,
+      })
     } finally {
       setIsGenerating(false)
     }
@@ -155,7 +328,7 @@ function InnerDocumentViewPage() {
           <div className="max-w-7xl mx-auto px-6 py-4">
             <div className="flex items-center justify-between">
               <div className="flex items-center space-x-4">
-                <Button variant="ghost" onClick={() => router.push(`/workspace/plans/${planId}`)}>
+                <Button variant="ghost" onClick={() => router.back()}>
                   <ArrowLeft className="h-4 w-4 mr-2" />
                   Back
                 </Button>
@@ -185,15 +358,49 @@ function InnerDocumentViewPage() {
                 <>
                   <Loader2 className="h-16 w-16 text-blue-600 animate-spin mx-auto mb-6" />
                   <h2 className="text-2xl font-bold text-gray-900 mb-3">
-                    Generating Your Document
+                    Generating {generationStatus?.artefact ? formatDocType(generationStatus.artefact) : formatDocType(docType)} Document
                   </h2>
-                  <p className="text-gray-600 mb-6">
-                    Our AI is creating a comprehensive {formatDocType(docType).toLowerCase()} document based on your project details.
-                    This may take a minute...
+                  {generationStatus?.status && (
+                    <div className="flex items-center justify-center mb-4">
+                      <span className={`px-3 py-1 rounded-full text-xs font-medium ${
+                        generationStatus.status === 'pending' ? 'bg-gray-100 text-gray-800' :
+                        generationStatus.status === 'processing' ? 'bg-blue-100 text-blue-800' :
+                        generationStatus.status === 'complete' ? 'bg-green-100 text-green-800' :
+                        'bg-red-100 text-red-800'
+                      }`}>
+                        {generationStatus.status === 'pending' ? 'Pending' : 
+                         generationStatus.status === 'processing' ? 'Processing' :
+                         generationStatus.status === 'complete' ? 'Complete' : 
+                         'Failed'}
+                      </span>
+                    </div>
+                  )}
+                  <p className="text-gray-600 mb-6 max-w-md mx-auto">
+                    {generationStatus?.message || `Our AI is creating a comprehensive ${formatDocType(docType).toLowerCase()} document based on your project details. This may take a minute...`}
                   </p>
-                  <div className="flex items-center justify-center space-x-2 text-sm text-gray-500">
-                    <Sparkles className="h-4 w-4" />
-                    <span>AI is analyzing your requirements</span>
+                </>
+              ) : generationError ? (
+                <>
+                  <AlertCircle className="h-16 w-16 text-red-600 mx-auto mb-6" />
+                  <h2 className="text-2xl font-bold text-gray-900 mb-3">
+                    Generation Failed
+                  </h2>
+                  <p className="text-gray-600 mb-6 max-w-md mx-auto">
+                    {generationError}
+                  </p>
+                  <div className="flex items-center justify-center space-x-3">
+                    <Button onClick={handleGenerate} size="lg" className="bg-blue-600 hover:bg-blue-700">
+                      <Sparkles className="h-5 w-5 mr-2" />
+                      Try Again
+                    </Button>
+                    <Button 
+                      variant="outline" 
+                      onClick={() => router.back()}
+                      size="lg"
+                    >
+                      <ArrowLeft className="h-5 w-5 mr-2" />
+                      Go Back
+                    </Button>
                   </div>
                 </>
               ) : canGenerate ? (
@@ -203,7 +410,7 @@ function InnerDocumentViewPage() {
                     Generate {formatDocType(docType)} Document
                   </h2>
                   <p className="text-gray-600 mb-6">
-                    This document hasn't been generated yet. Click the button below to generate it using AI.
+                    This document hasn&apos;t been generated yet. Click the button below to generate it using AI.
                   </p>
                   <Button onClick={handleGenerate} size="lg" className="bg-blue-600 hover:bg-blue-700">
                     <Sparkles className="h-5 w-5 mr-2" />
@@ -221,10 +428,10 @@ function InnerDocumentViewPage() {
                   </p>
                   <Button 
                     variant="outline" 
-                    onClick={() => router.push(`/workspace/plans/${planId}`)}
+                    onClick={() => router.back()}
                   >
                     <ArrowLeft className="h-4 w-4 mr-2" />
-                    Back to Project Plan
+                    Back
                   </Button>
                 </>
               )}
@@ -238,23 +445,49 @@ function InnerDocumentViewPage() {
   const handleApprove = async () => {
     try {
       await approveDocument(planId, docType)
-      router.push(`/workspace/plans/${planId}`)
+      toast.success('Document approved successfully!', {
+        description: `The ${formatDocType(docType).toLowerCase()} document has been approved.`,
+      })
+      // Small delay to let user see the toast before navigating
+      setTimeout(() => {
+        router.push(`/workspace/plans/${planId}`)
+      }, 1000)
     } catch (error) {
       console.error('Failed to approve document', error)
-      alert('Failed to approve document. Please try again.')
+      toast.error('Failed to approve document', {
+        description: 'Please try again.',
+      })
     }
   }
 
-  const handleRequestModification = () => {
+  const handleRequestModification = async () => {
     if (!modificationRequest.trim()) return
+    if (isSubmittingFeedback) return
     
-    // Add modification request to change log
-    addModificationRequest(planId, docType, modificationRequest)
+    setIsSubmittingFeedback(true)
     
-    // Show success message
-    alert(`✅ Modification request logged!\n\n"${modificationRequest}"\n\nThis has been added to the change log. In production, the AI will regenerate the document with your requested changes.`)
-    setModificationRequest('')
-    setShowModificationInput(false)
+    try {
+      // Submit feedback to backend - this will update the document with new content
+      await submitFeedback(planId, docType, modificationRequest)
+      
+      // The submitFeedback function now handles updating the document content
+      // So we just need to sync the editableContent if it's different
+      
+      // Show success message
+      toast.success('Changes applied!', {
+        description: 'The document has been updated with your requested changes.',
+      })
+      
+      setModificationRequest('')
+      setShowModificationInput(false)
+    } catch (error) {
+      console.error('Failed to submit feedback:', error)
+      toast.error('Failed to submit feedback', {
+        description: error instanceof Error ? error.message : 'Please try again.',
+      })
+    } finally {
+      setIsSubmittingFeedback(false)
+    }
   }
 
   const copyToClipboard = () => {
@@ -281,7 +514,14 @@ function InnerDocumentViewPage() {
     URL.revokeObjectURL(url)
   }
 
-  const statusInfo = statusConfig[document.status]
+  const statusInfo = statusConfig[document.status] || { label: document.status, color: 'bg-gray-100 text-gray-800' }
+  const activeGenerationStatuses = new Set(['pending', 'processing', 'queued', 'in-progress'])
+  const isFeedbackGenerating =
+    document.status === 'generating' ||
+    (generationStatus &&
+      generationStatus.artefact === docType &&
+      generationStatus.status &&
+      activeGenerationStatuses.has(generationStatus.status))
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -290,7 +530,7 @@ function InnerDocumentViewPage() {
         <div className="max-w-7xl mx-auto px-6 py-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center space-x-4">
-              <Button variant="ghost" onClick={() => router.push(`/workspace/plans/${planId}`)}>
+              <Button variant="ghost" onClick={() => router.back()}>
                 <ArrowLeft className="h-4 w-4 mr-2" />
                 Back
               </Button>
@@ -320,52 +560,36 @@ function InnerDocumentViewPage() {
           <div className="lg:col-span-2">
             <Card>
               <CardContent className="p-8">
-                <div className="prose prose-sm max-w-none">
-                  {/* Edit toggle */}
-                  <div className="flex justify-end mb-2">
-                    {isEditing ? (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => setIsEditing(false)}
-                      >
-                        Done
-                      </Button>
-                    ) : (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => setIsEditing(true)}
-                      >
-                        Edit
-                      </Button>
-                    )}
-                  </div>
-
+                {/* Edit toggle */}
+                <div className="flex justify-end mb-4">
                   {isEditing ? (
-                    <textarea
-                      className="w-full h-[60vh] p-4 font-mono text-sm border rounded-md focus:ring-2 focus:ring-blue-500 focus:outline-none whitespace-pre"
-                      value={editableContent}
-                      onChange={(e) => setEditableContent(e.target.value)}
-                    />
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setIsEditing(false)}
+                    >
+                      Done
+                    </Button>
                   ) : (
-                    <div className="prose prose-sm max-w-none">
-                      <ReactMarkdown
-                        remarkPlugins={[remarkGfm]}
-                        components={{
-                          p: ({ node, ...props }) => (
-                            <p className="whitespace-pre-wrap" {...props} />
-                          ),
-                          li: ({ node, ...props }) => (
-                            <li className="whitespace-pre-wrap" {...props} />
-                          ),
-                        }}
-                      >
-                        {editableContent}
-                      </ReactMarkdown>
-                    </div>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setIsEditing(true)}
+                    >
+                      Edit
+                    </Button>
                   )}
                 </div>
+
+                {isEditing ? (
+                  <textarea
+                    className="w-full h-[60vh] p-4 font-mono text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 focus:outline-none whitespace-pre resize-none"
+                    value={editableContent}
+                    onChange={(e) => setEditableContent(e.target.value)}
+                  />
+                ) : (
+                  <div className="markdown-content">{markdownContent}</div>
+                )}
               </CardContent>
             </Card>
           </div>
@@ -373,8 +597,29 @@ function InnerDocumentViewPage() {
           {/* Actions Sidebar */}
           <div className="lg:col-span-1 space-y-4">
             <div className="sticky top-24 space-y-4">
-              {/* Actions Card */}
-              {document.status === 'under-review' && (
+              {/* Actions Card - Show review actions only for non-research documents */}
+              {isFeedbackGenerating && (
+                <Card>
+                  <CardContent className="p-4 space-y-3">
+                    <div className="flex items-center gap-3">
+                      <Loader2 className="h-5 w-5 animate-spin text-blue-600" />
+                      <div>
+                        <h3 className="font-semibold text-gray-900">Updating Document</h3>
+                        <p className="text-sm text-gray-600">
+                          We&apos;re regenerating this document based on your feedback. This can take a couple of minutes.
+                        </p>
+                      </div>
+                    </div>
+                    {generationStatus?.message && (
+                      <div className="rounded-lg bg-blue-50 border border-blue-100 px-3 py-2 text-sm text-blue-700">
+                        {generationStatus.message}
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+              )}
+
+              {!isFeedbackGenerating && document.status === 'under-review' && docType !== 'research' && (
                 <Card>
                   <CardContent className="p-4 space-y-3">
                     <h3 className="font-semibold text-gray-900">Review Actions</h3>
@@ -411,11 +656,15 @@ function InnerDocumentViewPage() {
                           <div className="flex space-x-2">
                             <Button
                               onClick={handleRequestModification}
-                              disabled={!modificationRequest.trim()}
+                              disabled={!modificationRequest.trim() || isSubmittingFeedback}
                               className="flex-1"
                             >
-                              <Send className="h-4 w-4 mr-2" />
-                              Send Request
+                              {isSubmittingFeedback ? (
+                                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                              ) : (
+                                <Send className="h-4 w-4 mr-2" />
+                              )}
+                              {isSubmittingFeedback ? 'Making changes...' : 'Send Request'}
                             </Button>
                             <Button
                               variant="outline"
@@ -423,6 +672,7 @@ function InnerDocumentViewPage() {
                                 setShowModificationInput(false)
                                 setModificationRequest('')
                               }}
+                              disabled={isSubmittingFeedback}
                             >
                               Cancel
                             </Button>
@@ -434,13 +684,74 @@ function InnerDocumentViewPage() {
                 </Card>
               )}
 
-              {document.status === 'approved' && (
+              {/* Research Document Actions - No approval, just request changes */}
+              {!isFeedbackGenerating && document.status === 'under-review' && docType === 'research' && (
                 <Card>
                   <CardContent className="p-4 space-y-3">
-                    <div className="flex items-center space-x-2 text-green-600 bg-green-50 p-3 rounded-lg">
-                      <Check className="h-5 w-5" />
-                      <span className="text-sm font-semibold">Approved</span>
+                    <h3 className="font-semibold text-gray-900">Document Actions</h3>
+                    
+                    <div className="space-y-3">
+                      {!showModificationInput ? (
+                        <Button
+                          variant="outline"
+                          className="w-full"
+                          onClick={() => setShowModificationInput(true)}
+                        >
+                          <MessageSquare className="h-4 w-4 mr-2" />
+                          Request Changes
+                        </Button>
+                      ) : (
+                        <div className="space-y-3">
+                          <label className="text-sm font-medium text-gray-900">
+                            Describe the changes you need:
+                          </label>
+                          <textarea
+                            className="w-full min-h-[120px] px-4 py-3 text-sm border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                            placeholder="Be specific about what you'd like to change..."
+                            value={modificationRequest}
+                            onChange={(e) => setModificationRequest(e.target.value)}
+                          />
+                          <div className="flex space-x-2">
+                            <Button
+                              onClick={handleRequestModification}
+                              disabled={!modificationRequest.trim() || isSubmittingFeedback}
+                              className="flex-1"
+                            >
+                              {isSubmittingFeedback ? (
+                                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                              ) : (
+                                <Send className="h-4 w-4 mr-2" />
+                              )}
+                              {isSubmittingFeedback ? 'Making changes...' : 'Send Request'}
+                            </Button>
+                            <Button
+                              variant="outline"
+                              onClick={() => {
+                                setShowModificationInput(false)
+                                setModificationRequest('')
+                              }}
+                              disabled={isSubmittingFeedback}
+                            >
+                              Cancel
+                            </Button>
+                          </div>
+                        </div>
+                      )}
                     </div>
+                  </CardContent>
+                </Card>
+              )}
+
+              {/* Show copy/download actions for approved documents or research documents */}
+              {(document.status === 'approved' || (document.status === 'under-review' && docType === 'research')) && (
+                <Card>
+                  <CardContent className="p-4 space-y-3">
+                    {document.status === 'approved' && (
+                      <div className="flex items-center space-x-2 text-green-600 bg-green-50 p-3 rounded-lg">
+                        <Check className="h-5 w-5" />
+                        <span className="text-sm font-semibold">Approved</span>
+                      </div>
+                    )}
 
                     <Button
                       variant="outline"

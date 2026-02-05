@@ -37,12 +37,24 @@ export default function Sidebar() {
   const [jumpMode, setJumpMode] = useState<"projects" | "plans" | undefined>(undefined)
   const [showLogout, setShowLogout] = useState(false)
 
-  // Recent project plans – latest 4 by updatedAt
+  // Recent project plans – latest 4 by updatedAt, only those not in Teamwork
   const recentPlans = useMemo(() => {
     return [...plans]
+      .filter(p => !p.isCreatedInTeamwork)
       .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime())
       .slice(0, 3)
   }, [plans])
+
+  // Fetch project plans when sidebar loads, but only if empty or stale
+  useEffect(() => {
+    const { plans, lastFetched, fetchPlans } = useProjectPlanStore.getState()
+    // Only fetch if plans are empty or data is stale (older than 5 minutes)
+    const isStale = !lastFetched || Date.now() - lastFetched > 5 * 60 * 1000
+    if (plans.length === 0 || isStale) {
+      fetchPlans({ limit: 20, offset: 0, in_teamwork: false })
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   // Recent projects cache (basic) from API
   const [recentProjects, setRecentProjects] = useState<any[]>([])
@@ -50,10 +62,12 @@ export default function Sidebar() {
     // Load small list once for sidebar preview
     ;(async () => {
       try {
-        const res = await fetch('/api/teamwork/projects?page=1&limit=3')
+        // Fetch projects ordered by date created (most recent first)
+        // Reference: https://apidocs.teamwork.com/docs/teamwork/v3/projects/get-projects-api-v3-projects-json
+        const res = await fetch('/api/teamwork/projects?page=1&limit=3&orderBy=datecreated&orderMode=desc')
         if (res.ok) {
           const data = await res.json()
-          setRecentProjects((data.projects || []).slice(0,3))
+          setRecentProjects((data.projects || []).slice(0, 3))
         }
       } catch {}
     })()
@@ -142,7 +156,7 @@ export default function Sidebar() {
                           setShowJump(true)
                         }
                       } else {
-                        await fetchPlans()
+                        await fetchPlans({ in_teamwork: false })
                         const refreshedPlans = useProjectPlanStore.getState().plans
                         const opts: JumpToOption[] = refreshedPlans.map(p => ({
                           id: p.id,

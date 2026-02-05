@@ -10,7 +10,7 @@ export type DocumentType =
 export interface ChangeLogEntry {
   id: string
   timestamp: Date
-  action: 'generated' | 'modification-requested' | 'approved' | 'rejected' | 'regenerated'
+  action: 'generated' | 'fetched' | 'modification-requested' | 'approved' | 'rejected' | 'regenerated'
   description: string
   user?: string
 }
@@ -50,6 +50,8 @@ export interface ProjectPlan {
     tasksList: ProjectPlanDocument | null
     research: ProjectPlanDocument | null
   }
+  teamworkProjectId?: string | null
+  isCreatedInTeamwork?: boolean
   createdAt: Date
   updatedAt: Date
 }
@@ -67,7 +69,7 @@ export const DOCUMENT_TEMPLATES: DocumentTemplate[] = [
   {
     type: 'requirements',
     name: 'Requirements Document',
-    description: 'Generate a comprehensive project requirements document',
+    description: 'Comprehensive project requirements and specifications',
     icon: 'FileText',
     requiredPreviousDoc: 'research',
     order: 2,
@@ -75,7 +77,7 @@ export const DOCUMENT_TEMPLATES: DocumentTemplate[] = [
   {
     type: 'technical-architecture',
     name: 'Technical Architecture',
-    description: 'Create a detailed technical architecture document',
+    description: 'System architecture and technical design specifications',
     icon: 'Code',
     requiredPreviousDoc: 'requirements',
     order: 3,
@@ -83,7 +85,7 @@ export const DOCUMENT_TEMPLATES: DocumentTemplate[] = [
   {
     type: 'work-breakdown',
     name: 'Work Breakdown Structure',
-    description: 'Generate a work breakdown structure for the project',
+    description: 'Project tasks, milestones, and deliverables breakdown',
     icon: 'List',
     requiredPreviousDoc: 'technical-architecture',
     order: 4,
@@ -91,7 +93,7 @@ export const DOCUMENT_TEMPLATES: DocumentTemplate[] = [
   {
     type: 'research',
     name: 'Research Document',
-    description: 'Compile relevant research, background information and references',
+    description: 'Market research, technical analysis, and references',
     icon: 'Book',
     order: 1,
   },
